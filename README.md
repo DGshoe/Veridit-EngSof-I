@@ -94,7 +94,24 @@ npm install
 npm run dev                     # http://localhost:5173
 ```
 
-### 2.2 Dia a dia
+### 2.2 Acesso externo (ngrok)
+
+O Vite tem um **proxy** que junta o front e as duas APIs num endereço só (`/identity/...` → :8000,
+`/commerce/...` → :8001). Assim, um único túnel expõe o sistema inteiro:
+
+```bash
+# frontend/.env.local
+VITE_API_URL=/identity/api/v1
+VITE_COMMERCE_API_URL=/commerce/api/v1
+
+ngrok http --url=<seu-dominio>.ngrok-free.dev 5173
+```
+
+- Webhook do Mercado Pago: `https://<seu-dominio>/commerce/api/v1/webhooks/mercadopago` (no `.env` do Commerce e no painel do MP).
+- Para expor a produção local, use `VITE_PROXY_IDENTITY=http://localhost:8080` e `VITE_PROXY_COMMERCE=http://localhost:8081`.
+- O link é público: desligue o túnel quando não estiver usando. O dev tem `APP_DEBUG=true`.
+
+### 2.3 Dia a dia
 
 ```bash
 docker compose up -d            # subir o backend
