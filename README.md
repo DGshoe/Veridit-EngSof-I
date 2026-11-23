@@ -11,13 +11,18 @@ Este é o **monorepo** do projeto: backend e front-end no mesmo repositório, em
 |---|---|---|---|
 | [`backend/identity/`](backend/identity/README.md) | Identity Service: cadastro, login/JWT, recuperação de senha, usuários (REQ01–04) | :8000 | :8080 |
 | [`backend/commerce/`](backend/commerce/README.md) | Commerce Service: pacotes, compra, PIX/Mercado Pago, saldo (REQ05–07) | :8001 | :8081 |
+| [`backend/notification/`](backend/notification/README.md) | Notification Service: e-mails disparados por eventos (compra aprovada/recusada), fila, novas tentativas e DLQ | :8002 | :8082 |
 | [`frontend/`](frontend/) | Front-end (Preact + Vite) | :5173 | — |
 | [`docs/`](docs/) | Documentação da equipe: ADRs e mockups das telas | | |
 | `docker/postgres/` | Script que cria os 4 bancos (identity, commerce, evidence, notification) | | |
 | `docker-compose.yml` · `docker-compose.prod.yml` | Orquestração do dev e da produção local | | |
 | [`deploy/`](deploy/) | Deploy automático com `git push production main` | | |
 
-Evidence e Notification ainda não foram implementados; os bancos deles já são criados vazios.
+O Evidence ainda não foi implementado; o banco dele já é criado vazio.
+
+Comunicação entre serviços: o front chama Identity e Commerce com o JWT do usuário; o Commerce consulta o Identity
+(`/me`) e publica os eventos de compra no Notification (outbox → `POST /internal/events`). Nenhum serviço acessa
+o banco de outro.
 
 ## Sumário
 
@@ -41,7 +46,7 @@ Evidence e Notification ainda não foram implementados; os bancos deles já são
 
 Não é preciso instalar PHP nem Composer: o backend roda inteiro dentro dos containers.
 
-Portas usadas (todas só em `127.0.0.1`): dev 8000, 8001, 8025, 1025, 5432–5435 e 5173; produção 8080, 8081, 8026 e 5442–5445.
+Portas usadas (todas só em `127.0.0.1`): dev 8000, 8001, 8002, 8025, 1025, 5432–5435 e 5173; produção 8080, 8081, 8082, 8026 e 5442–5445.
 
 ---
 
@@ -57,18 +62,22 @@ cd veridit
 cp .env.example .env                                   # senhas dos 4 bancos (orquestração)
 cp backend/identity/.env.example backend/identity/.env
 cp backend/commerce/.env.example backend/commerce/.env
+cp backend/notification/.env.example backend/notification/.env
 ```
 
-**Antes de subir os containers**, edite os três arquivos:
+**Antes de subir os containers**, edite os quatro arquivos:
 
 - no `.env` da raiz, troque todas as senhas `troque-*`;
 - em `backend/identity/.env`, `DB_PASSWORD` = `IDENTITY_DB_PASSWORD` da raiz; troque a senha do admin e preencha `ADMIN_CPF` com um CPF válido;
-- em `backend/commerce/.env`, `DB_PASSWORD` = `COMMERCE_DB_PASSWORD` da raiz.
+- em `backend/commerce/.env`, `DB_PASSWORD` = `COMMERCE_DB_PASSWORD` da raiz;
+- em `backend/notification/.env`, `DB_PASSWORD` = `NOTIFICATION_DB_PASSWORD` da raiz;
+- gere um token (`openssl rand -hex 32`) e coloque o **mesmo valor** em `NOTIFICATION_SERVICE_TOKEN` no `.env`
+  do Notification e no do Commerce (sem ele, os e-mails de compra ficam pendentes no outbox).
 
 > As senhas dos bancos só são aplicadas quando o volume é criado (primeira subida).
 
 ```bash
-# 2. Subir tudo (Identity, Commerce, 4 bancos e Mailpit)
+# 2. Subir tudo (Identity, Commerce, Notification, 4 bancos e Mailpit)
 docker compose up -d --build
 
 # 3. Identity: dependências, chaves, tabelas e admin
@@ -81,13 +90,18 @@ docker compose exec app php artisan migrate --seed
 docker compose exec commerce-app composer install
 docker compose exec commerce-app php artisan key:generate
 docker compose exec commerce-app php artisan migrate --seed
+
+# 5. Notification: dependências, chave e tabelas (inbox, entregas e fila)
+docker compose exec notification-app composer install
+docker compose exec notification-app php artisan key:generate
+docker compose exec notification-app php artisan migrate
 ```
 
 O Commerce verifica os tokens com a **chave pública** do Identity. Copie a saída de
 `docker compose exec app php artisan jwt:keys --show-public` para `IDENTITY_JWT_PUBLIC_KEY` em `backend/commerce/.env`.
 
 ```bash
-# 5. Front-end
+# 6. Front-end
 cd frontend
 cp .env.example .env.local      # URLs das APIs (padrão: dev 8000/8001)
 npm install
@@ -120,7 +134,7 @@ docker compose ps               # status
 cd frontend && npm run dev      # front-end
 ```
 
-Detalhes de cada serviço: [Identity](backend/identity/README.md) · [Commerce](backend/commerce/README.md).
+Detalhes de cada serviço: [Identity](backend/identity/README.md) · [Commerce](backend/commerce/README.md) · [Notification](backend/notification/README.md).
 
 ---
 
@@ -136,7 +150,7 @@ repositório de trabalho ──git push production main──▶ C:\veridit\prod
                                                C:\veridit\producao-app\  (código + .env.production)
                                                           │ docker compose -p veridit_prod
                                                           ▼
-                                          Identity :8080 · Commerce :8081
+                               Identity :8080 · Commerce :8081 · Notification :8082
 ```
 
 ### 3.1 Configuração (uma única vez)
@@ -154,7 +168,8 @@ aleatórios** (diferentes do dev) e o remote `production`:
 |---|---|
 | `.env.production` | Senhas dos 4 bancos (orquestração) |
 | `backend/identity/.env.production` | Identity: `APP_KEY`, par de chaves do JWT, senha do **seu** banco, admin |
-| `backend/commerce/.env.production` | Commerce: só a **chave pública** do JWT, senha do **seu** banco, credenciais de pagamento |
+| `backend/commerce/.env.production` | Commerce: só a **chave pública** do JWT, senha do **seu** banco, credenciais de pagamento, token do Notification |
+| `backend/notification/.env.production` | Notification: `APP_KEY`, senha do **seu** banco, `NOTIFICATION_SERVICE_TOKEN` (o mesmo é copiado para o Commerce) |
 
 Pode ser executado de novo: reinstala o hook e **não** troca segredos existentes. Também migra uma produção
 do layout antigo (um `.env.production` único), guardando um backup.
@@ -167,12 +182,12 @@ git push production main
 
 | Passo | O que faz |
 |---|---|
-| 1 | Roda os testes do **Identity e do Commerce** numa cópia temporária do commit. **Se algum falhar, o deploy é cancelado** e a produção segue na versão anterior |
+| 1 | Roda os testes do **Identity, do Commerce e do Notification** numa cópia temporária do commit. **Se algum falhar, o deploy é cancelado** e a produção segue na versão anterior |
 | 2 | Atualiza o código em `producao-app/` (os `.env.production` são preservados) |
 | 3 | Build das imagens de produção |
 | 4 | Sobe ou recria os containers |
-| 5 | Migrations, seed (admin só no 1º deploy; pacotes a cada deploy), Swagger e cache |
-| 6 | Verifica o `/health` das duas APIs |
+| 5 | Migrations, seed (admin só no 1º deploy; pacotes a cada deploy), Swagger e cache; reinicia os workers e o Nginx |
+| 6 | Verifica o `/health` das três APIs |
 
 ### 3.3 Operar a produção
 
@@ -180,7 +195,8 @@ git push production main
 cd /c/veridit/producao-app
 P="docker compose -p veridit_prod -f docker-compose.prod.yml --env-file .env.production"
 $P ps
-$P logs -f app commerce-app
+$P logs -f app commerce-app notification-app
+$P exec notification-app php artisan notifications:retry   # e-mails que falharam (DLQ)
 $P down                   # parar (os dados ficam nos volumes veridit_prod_*)
 ```
 
@@ -194,6 +210,7 @@ $P down                   # parar (os dados ficam nos volumes veridit_prod_*)
 |---|---|---|
 | Identity API / Swagger | http://localhost:8000/api/v1 · `/api/documentation` | http://localhost:8080/api/v1 · `/api/documentation` |
 | Commerce API / Swagger | http://localhost:8001/api/v1 · `/api/documentation` | http://localhost:8081/api/v1 · `/api/documentation` |
+| Notification API / Swagger | http://localhost:8002/api/v1 · `/api/documentation` | http://localhost:8082/api/v1 · `/api/documentation` |
 | Front-end | http://localhost:5173 | — |
 | Mailpit | http://localhost:8025 | http://localhost:8026 |
 
@@ -208,6 +225,7 @@ Cada projeto tem seus próprios arquivos; os reais **nunca** vão para o Git (s�
 | `.env` | [.env.example](.env.example) | Docker Compose: senhas dos 4 bancos |
 | `backend/identity/.env` | [modelo](backend/identity/.env.example) | Identity ([variáveis](backend/identity/README.md#6-variáveis-de-ambiente)) |
 | `backend/commerce/.env` | [modelo](backend/commerce/.env.example) | Commerce |
+| `backend/notification/.env` | [modelo](backend/notification/.env.example) | Notification ([variáveis](backend/notification/README.md#variáveis-de-ambiente)) |
 | `frontend/.env.local` | [modelo](frontend/.env.example) | Front-end: `VITE_API_URL`, `VITE_COMMERCE_API_URL` |
 
 Pela ADR-012, cada serviço conhece **só a senha do próprio banco**. As senhas de todos os bancos ficam apenas
@@ -220,6 +238,7 @@ no `.env` da raiz, que só o Docker Compose lê.
 ```bash
 docker compose exec app php artisan test             # Identity
 docker compose exec commerce-app php artisan test    # Commerce
+docker compose exec notification-app php artisan test  # Notification
 cd frontend && npm run build                         # front-end (compilação)
 ```
 
@@ -243,6 +262,7 @@ O **GitHub Actions** ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda
 |---|---|---|
 | Identity — testes | Build da imagem `test` e `php artisan test` (os mesmos do deploy) | Mudou `backend/identity/` |
 | Commerce — testes | Idem para o Commerce | Mudou `backend/commerce/` |
+| Notification — testes | Idem para o Notification | Mudou `backend/notification/` |
 | Front-end — build | `npm ci` + `npm run build` | Mudou `frontend/` |
 
 O CI não usa segredos nem serviços externos. O deploy continua local (`git push production main`), porque a
