@@ -102,6 +102,9 @@ deploy() {
   "${COMPOSE[@]}" exec -T notification-app php artisan optimize
   "${COMPOSE[@]}" restart notification-queue >/dev/null
 
+  # Nginx resolve o IP do PHP-FPM só ao iniciar: se o app foi recriado, o IP antigo dá 502
+  "${COMPOSE[@]}" restart web commerce-web notification-web >/dev/null
+
   # ---------------------------------------------------------------- 6. health
   log "[6/6] Verificando a saúde: ${HEALTH_URLS[*]}"
   local url ok
