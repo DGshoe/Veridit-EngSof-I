@@ -1,0 +1,232 @@
+====================================================================================
+ VERIDIT — PRINCÍPIOS SOLID NO BACKEND
+ Engenharia de Software I · UFBA
+ Serviços analisados: Identity, Commerce e Notification (Laravel 13 / PHP 8.3)
+====================================================================================
+
+RESUMO
+------
+O SOLID não foi registrado em uma ADR nem citado em documento, mas foi aplicado na
+prática na organização do código. A regra seguida em todos os serviços foi:
+
+    "Controllers finos: validação em Form Requests, regras em Services/Actions,
+     saída em Resources."  (CLAUDE.md do Identity, regra 6 da seção 15)
+
+Situação de cada princípio:
+
+    S  Responsabilidade única ............ APLICADO
+    O  Aberto/fechado .................... APLICADO
+    L  Substituição de Liskov ............ APLICADO
+    I  Segregação de interfaces .......... APLICADO
+    D  Inversão de dependência ........... PARCIAL (onde havia troca real de implementação)
+
+
+====================================================================================
+ O QUE É O SOLID (em uma linha cada)
+====================================================================================
+ S — Single Responsibility: cada classe tem um único motivo para mudar.
+ O — Open/Closed: o código aceita novos comportamentos sem alterar o que já funciona.
+ L — Liskov Substitution: uma implementação pode trocar outra do mesmo contrato sem
+     quebrar quem a usa.
+ I — Interface Segregation: contratos pequenos e específicos, em vez de um contrato
+     grande que obriga a implementar o que não se usa.
+ D — Dependency Inversion: as classes recebem suas dependências de fora (injeção) e
+     dependem de abstrações, não de detalhes concretos.
+
+
+====================================================================================
+ S — RESPONSABILIDADE ÚNICA
+====================================================================================
+
+Ideia aplicada: cada requisição passa por camadas, e cada camada faz uma coisa só.
+
+    Requisição HTTP
+        → Middleware      (autenticação, perfil, token de serviço)
+        → Form Request    (validação dos dados)
+        → Controller      (só coordena: chama o service e devolve a resposta)
+        → Service         (regra de negócio)
+        → Model           (acesso ao banco)
+        → Resource        (formato do JSON de saída, máscara de dados pessoais)
+
+1) Identity (backend/identity/app)
+   - Controllers:  Http/Controllers/Api/V1/AuthController.php, PasswordController.php,
+                   UserController.php, HealthController.php
+   - Validação:    Http/Requests/RegisterRequest.php, LoginRequest.php,
+                   ForgotPasswordRequest.php, ResetPasswordRequest.php, ListUsersRequest.php
+   - Regras:       Services/AuthService.php           (cadastro, login, logout, refresh)
+                   Services/PasswordResetService.php  (recuperação de senha)
+                   Services/UserQueryService.php      (listagem com filtros)
+   - Saída:        Http/Resources/UserResource.php    (CPF mascarado), TokenResource.php,
+                   UserCollection.php
+   - Regras de validação isoladas:
+                   Rules/Cpf.php  (dígitos verificadores)   Rules/Oab.php  (número + UF)
+   - Utilitários com uma função cada:
+                   Support/Mask.php (máscara de CPF/e-mail), Support/JwtKey.php (chaves RS256),
+                   Support/BrazilianState.php (UFs válidas)
+   - Permissões:   Middleware/EnsureUserType.php (perfil), Middleware/EnsureUserIsActive.php,
+                   Middleware/EnsureTokenMatchesPassword.php (JWT antigo após troca de senha),
+                   Policies/UserPolicy.php ("admin ou o próprio usuário")
+
+   Exemplo: o AuthController não valida campos nem consulta o banco. Ele recebe um
+   RegisterRequest já validado, chama o AuthService e devolve um UserResource.
+
+2) Commerce (backend/commerce/app)
+   - Services/OrderService.php ............ cria pedidos (com Idempotency-Key)
+   - Services/WalletService.php ........... saldo e lançamentos (ledger)
+   - Payments/PaymentEventProcessor.php ... aplica a confirmação do pagamento
+   - Services/OutboxRelay.php ............. publica eventos do outbox
+   - Services/NotificationClient.php ...... só a chamada HTTP ao Notification
+   - Services/IdentityClient.php .......... só a chamada HTTP ao Identity
+   - Policies/OrderPolicy.php ............. quem pode ver cada pedido
+
+   Exemplo: o "OutboxRelay" decide QUANDO e O QUE publicar; o "NotificationClient" só
+   sabe COMO fazer a chamada HTTP. Se o endereço ou o header mudarem, só o client muda.
+
+3) Notification (backend/notification/app)
+   - Http/Controllers/Api/V1/EventController.php ... recebe o evento
+   - Http/Requests/ReceiveEventRequest.php ......... valida o envelope e os dados
+   - Services/EventInbox.php ....................... grava no inbox e cria a entrega
+   - Jobs/SendEmail.php ............................ envia, com novas tentativas e DLQ
+   - Notifications/PurchaseApprovedNotification.php  conteúdo do e-mail de compra aprovada
+   - Notifications/PurchaseFailedNotification.php .. conteúdo do e-mail de compra recusada
+   - Support/Mask.php .............................. e-mail mascarado nos logs
+
+   Exemplo: mudar o texto do e-mail altera só a classe do e-mail; mudar a política de
+   novas tentativas altera só o SendEmail (ou a configuração config/notification.php).
+
+Também por responsabilidade única, em nível de arquitetura (SBA): cada SERVIÇO tem um
+único domínio — Identity (usuários), Commerce (compra e saldo), Notification (e-mails).
+
+
+====================================================================================
+ O — ABERTO PARA EXTENSÃO, FECHADO PARA MODIFICAÇÃO
+====================================================================================
+
+1) Formas de pagamento (Commerce — ADR-006)
+   Contrato:  app/Payments/PaymentGateway.php
+
+       interface PaymentGateway
+       {
+           public function method(): PaymentMethod;
+           public function createCharge(Order $order): Charge;
+           public function parseWebhook(Request $request): ?ProviderEvent;
+       }
+
+   Implementações:
+       app/Payments/Gateways/SimulatorGateway.php       (testes / demonstração)
+       app/Payments/Gateways/MercadoPagoGateway.php     (Checkout Pro)
+       app/Payments/Gateways/MercadoPagoPixGateway.php  (PIX com QR Code no Veridit)
+
+   Escolha da implementação: app/Payments/PaymentGatewayRegistry.php -> for(PaymentMethod)
+
+   Prova do princípio: o PIX foi adicionado DEPOIS do Mercado Pago criando uma classe
+   nova. O PaymentEventProcessor (que credita o saldo) e o OrderService não foram
+   alterados para isso. Um novo provedor (ex.: outro PSP) segue o mesmo caminho.
+
+2) Tipos de e-mail (Notification — ADR-010)
+   app/Enums/EventType.php mapeia cada evento de domínio para um modelo de e-mail
+   (commerce.order.paid -> compra_aprovada; commerce.order.failed -> compra_recusada)
+   e declara as regras de validação dos dados de cada evento.
+   Quando o Evidence existir (e-mail de vídeo/imagem concluída, REQ10/REQ11b), basta:
+       - um novo caso no enum EventType;
+       - uma nova classe de e-mail em app/Notifications/.
+   O inbox, a fila, as novas tentativas e a DLQ não mudam.
+
+3) Contratos versionados (ADR-011)
+   O envelope do evento tem o campo "version" (hoje 1). Uma versão nova do contrato pode
+   ser aceita sem quebrar quem ainda envia a versão 1.
+
+
+====================================================================================
+ L — SUBSTITUIÇÃO DE LISKOV
+====================================================================================
+
+As três implementações de PaymentGateway são intercambiáveis: o PaymentEventProcessor
+recebe um ProviderEvent normalizado (aprovado / recusado / pendente) e trata todos do
+mesmo jeito, sem saber de qual provedor veio.
+
+Consequências práticas:
+   - Os testes automatizados usam o SimulatorGateway no lugar do Mercado Pago, sem
+     cobrança real e sem internet, e o fluxo testado é o mesmo da produção
+     (inbox -> status do pedido -> crédito -> outbox).
+   - Um webhook do simulador e um do Mercado Pago terminam no mesmo processador e
+     seguem as mesmas garantias (crédito uma única vez).
+
+Também no Notification: PurchaseApprovedNotification e PurchaseFailedNotification
+estendem a mesma classe base (PurchaseNotification) e podem ser usadas pelo job
+SendEmail no lugar uma da outra.
+
+
+====================================================================================
+ I — SEGREGAÇÃO DE INTERFACES
+====================================================================================
+
+1) Contratos de código pequenos
+   - PaymentGateway tem só o necessário para um provedor: criar a cobrança e ler o
+     webhook. Não obriga o provedor a implementar saldo, extrato ou e-mail.
+   - Os jobs implementam só ShouldQueue (o que precisam para ir para a fila).
+
+2) Contratos entre serviços separados por quem usa
+   | Endpoint                               | Quem usa             | Autenticação      |
+   |----------------------------------------|----------------------|-------------------|
+   | Identity  /api/v1/auth/*, /me, /users  | Front-end            | JWT do usuário    |
+   | Commerce  /api/v1/orders, /wallet ...  | Front-end            | JWT do usuário    |
+   | Commerce  /api/v1/internal/credits/... | Evidence (futuro)    | X-Service-Token   |
+   | Commerce  /api/v1/webhooks/*           | Provedores pagamento | Assinatura HMAC   |
+   | Notification /api/v1/internal/events   | Commerce (outbox)    | X-Service-Token   |
+
+   Nenhum consumidor recebe um contrato "grande" com o que não usa: o front nunca vê
+   os endpoints internos, e os outros serviços não usam as rotas do usuário.
+
+
+====================================================================================
+ D — INVERSÃO DE DEPENDÊNCIA  (PARCIAL)
+====================================================================================
+
+O que foi aplicado:
+   - Injeção pelo construtor em todo o código. Exemplos:
+         PaymentEventProcessor(WalletService $wallet)
+         OutboxRelay(NotificationClient $notification)
+         EventController(EventInbox $inbox)
+         PaymentGatewayRegistry(Container $container)
+   - O AppServiceProvider do Commerce monta os gateways a partir da configuração
+     (.env), então as classes não leem segredos nem criam suas dependências sozinhas.
+   - As chamadas HTTP usam o HttpClient do Laravel injetado; nos testes ele é trocado por
+     Http::fake(), sem tocar no código de produção.
+   - O processador de pagamentos depende da ABSTRAÇÃO PaymentGateway, não de um
+     provedor concreto.
+
+O que NÃO foi aplicado (para ser honesto na apresentação):
+   - Algumas dependências são classes concretas, sem interface:
+     OutboxRelay -> NotificationClient; OrderService -> IdentityClient.
+     Hoje só existe uma implementação de cada, então a interface não foi criada.
+   - Os services usam os modelos Eloquent (Active Record) diretamente, sem uma camada de
+     repositório. A regra de negócio fica ligada ao ORM do Laravel.
+   Justificativa: o Laravel favorece esse estilo e o porte do projeto não exigiu trocar
+   o banco nem o cliente HTTP. Se exigir, o caminho é criar interfaces (ex.:
+   EventPublisher, UserDirectory) e ligá-las no AppServiceProvider.
+
+
+====================================================================================
+ COMO O SOLID APARECE NOS TESTES
+====================================================================================
+Os princípios acima é que permitem testar cada parte isolada:
+   - Identity ....... testes de cadastro, login, logout, refresh, senha e consultas
+   - Commerce ....... 80 testes; pagamentos testados com o simulador (L) e
+                      Http::fake() no Identity e no Notification (D)
+   - Notification ... 15 testes; e-mails testados com Notification::fake() e a fila com
+                      Queue::fake(), sem enviar e-mail real
+Todos rodam com SQLite em memória, antes de cada deploy (deploy/post-receive) e no CI
+(.github/workflows/ci.yml).
+
+
+====================================================================================
+ FRASE PARA A APRESENTAÇÃO
+====================================================================================
+"Não escrevemos uma ADR sobre SOLID, mas o código segue os cinco princípios: cada
+classe tem uma responsabilidade (controller, validação, regra e saída separados);
+novos meios de pagamento e novos e-mails entram como classes novas, sem mexer no que
+já funciona; os provedores de pagamento são intercambiáveis, o que permite testar com
+o simulador; os contratos entre serviços são pequenos e separados por consumidor; e as
+dependências são injetadas. A inversão de dependência ficou parcial: usamos abstração
+onde havia troca real de implementação, e não em todo o sistema."
