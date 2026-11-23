@@ -59,6 +59,27 @@ class OrderTest extends TestCase
             ->assertJsonPath('data.2.price_per_credit', 'R$ 2,40');
     }
 
+    public function test_test_package_is_sold_only_while_enabled(): void
+    {
+        // Enabled (PACKAGE_TESTE_ENABLED=true): R$ 1,00 for 1 credit, listed first
+        config(['commerce.packages.teste' => ['name' => 'Teste', 'credits' => 1, 'price_cents' => 100]]);
+        $this->seed(PackageSeeder::class);
+
+        $this->getJson('/api/v1/packages')->assertOk()->assertJsonCount(4, 'data')
+            ->assertJsonPath('data.0.code', 'teste')->assertJsonPath('data.0.price', 'R$ 1,00');
+        $this->createOrder(['package' => 'teste'])->assertCreated()->assertJsonPath('data.amount', 'R$ 1,00');
+
+        // Disabled again: no longer listed nor sold
+        $packages = config('commerce.packages');
+        unset($packages['teste']);
+        config(['commerce.packages' => $packages]);
+        $this->seed(PackageSeeder::class);
+
+        $this->getJson('/api/v1/packages')->assertJsonCount(3, 'data');
+        $this->createOrder(['package' => 'teste'], ['Idempotency-Key' => 'outra'])->assertUnprocessable()
+            ->assertJsonValidationErrors('package');
+    }
+
     public function test_capture_costs(): void
     {
         $this->getJson('/api/v1/credits/costs')->assertOk()->assertExactJson(['data' => ['imagem' => 1, 'video' => 2]]);

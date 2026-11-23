@@ -9,8 +9,8 @@
 ## 1. Contexto
 
 Serviço de **catálogo, compra, pagamento e saldo de créditos** do Veridit (SBA, ADR-003/005).
-Requisitos: **REQ05** compra · **REQ06** pagamento · **REQ07** e-mail de compra (via evento para o
-Notification) · **D2** pacotes básico, médio e premium.
+Requisitos: **REQ05** compra · **REQ06** pagamento · **REQ07** e-mail de compra (evento do outbox entregue ao
+Identity, que envia o e-mail — ADR-08) · **D2** pacotes básico, médio e premium.
 
 | ADR | O que exige deste serviço |
 |-----|---------------------------|
@@ -116,10 +116,16 @@ Formas de pagamento oferecidas ao comprador:
 
 | Evento | Quando | Consumidor |
 |--------|--------|------------|
-| `commerce.order.paid` | Pedido confirmado e creditado | Notification (REQ07) |
-| `commerce.order.failed` | Pagamento recusado | Notification |
+| `commerce.order.paid` | Pedido confirmado e creditado | Identity → e-mail `compra_aprovada` (REQ07) |
+| `commerce.order.failed` | Pagamento recusado/expirado | Identity → e-mail `compra_recusada` |
 
-Gravados na mesma transação do efeito. Relay e entrega ao Notification: Fase 8.
+Gravados na mesma transação do efeito. **Relay (Fase 8, ADR-08):** depois do commit, o job `RelayOutboxMessage`
+entrega o evento em `POST {IDENTITY_URL}/api/v1/internal/notifications` (header `X-Service-Token` =
+`IDENTITY_SERVICE_TOKEN`, o mesmo valor nos dois serviços). Entrega *at-least-once*: o Identity deduplica por
+`reference` (= id do evento). Falha temporária (rede, 5xx, 401, 429) → novas tentativas com intervalo crescente;
+recusa definitiva (404/422) → marcado como publicado com `last_error`. O agendador (`commerce-scheduler`) roda
+`outbox:relay` a cada 15 min e reenfileira o que ainda estiver pendente. Sem `IDENTITY_SERVICE_TOKEN`, os eventos
+ficam pendentes. O Commerce envia só dados do pedido: o destinatário é o e-mail cadastrado no Identity.
 
 ---
 
@@ -153,5 +159,5 @@ token de serviço inválido (401); outbox gravado junto com o crédito.
 | 5 | Swagger | `/api/documentation` com todos os endpoints |
 | 6 | Mercado Pago (sandbox) | Pagamento de teste credita via webhook (precisa de credenciais) |
 | 7 | PIX com QR Code no Veridit (PSP: Mercado Pago) | QR gerado e pago no sandbox credita via webhook (precisa de credenciais e chave PIX na conta MP) |
-| 8 | Relay do outbox → Notification (REQ07) | E-mail de compra enviado |
+| 8 | Relay do outbox → e-mail pelo Identity (REQ07, ADR-08) | E-mail de compra enviado |
 | 9 | Docker produção + deploy | `git push production main` publica o Commerce |

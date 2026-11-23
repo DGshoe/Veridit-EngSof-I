@@ -51,7 +51,7 @@ class CreateOrderRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'package.exists' => 'Pacote inválido. Use: basico, medio ou premium.',
+            'package.exists' => 'Pacote inválido ou indisponível.',
             'payment_method.enum' => 'Forma de pagamento inválida.',
         ];
     }

@@ -1,4 +1,4 @@
-# Veridit — PRODUÇÃO LOCAL (Identity :8080 e Commerce :8081)
+# Veridit — PRODUÇÃO LOCAL (Identity :8080, Commerce :8081 e Notification :8082)
 #   docker compose -p veridit_prod -f docker-compose.prod.yml --env-file .env.production up -d
 # Normalmente executado pelo hook de deploy (deploy/post-receive).
 # Containers, rede e volumes separados do ambiente de dev (projeto veridit_prod).
@@ -32,6 +32,15 @@ x-commerce: &commerce
     target: production
   image: veridit-commerce:prod
   env_file: ./backend/commerce/.env.production
+  restart: unless-stopped
+
+x-notification: &notification
+  build:
+    context: ./backend/notification
+    dockerfile: docker/php/Dockerfile
+    target: production
+  image: veridit-notification:prod
+  env_file: ./backend/notification/.env.production
   restart: unless-stopped
 
 services:
@@ -79,6 +88,14 @@ services:
       commerce-app:
         condition: service_started
 
+  # Agendador: "outbox:relay" a cada 15 min (reenvia ao Notification os eventos pendentes)
+  commerce-scheduler:
+    <<: *commerce
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      commerce-app:
+        condition: service_started
+
   commerce-web:
     build:
       context: ./backend/commerce
@@ -89,6 +106,34 @@ services:
       - "127.0.0.1:8081:80"
     depends_on:
       - commerce-app
+
+  # ---------------- Notification Service (backend/notification/) — ADR-010 ----------------
+  notification-app:
+    <<: *notification
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # Worker da fila do Notification: envia os e-mails (novas tentativas; depois, DLQ)
+  notification-queue:
+    <<: *notification
+    command: ["php", "artisan", "queue:work", "--sleep=1", "--max-time=3600"]
+    depends_on:
+      notification-app:
+        condition: service_started
+
+  notification-web:
+    build:
+      context: ./backend/notification
+      dockerfile: docker/nginx/Dockerfile
+    image: veridit-notification-web:prod
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8082:80"
+    depends_on:
+      - notification-app
 
   identity-db:
     <<: *postgres

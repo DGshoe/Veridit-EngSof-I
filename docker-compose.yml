@@ -1,7 +1,7 @@
-# Veridit — DESENVOLVIMENTO (Identity :8000, Commerce :8001)
+# Veridit — DESENVOLVIMENTO (Identity :8000, Commerce :8001, Notification :8002)
 #   docker compose up -d
 # Senhas dos bancos: .env da raiz (copie de .env.example). Cada serviço tem o próprio .env
-# em backend/identity/ e backend/commerce/.
+# em backend/identity/, backend/commerce/ e backend/notification/.
 # Todas as portas publicadas apenas em 127.0.0.1.
 
 name: veridit_dev
@@ -90,6 +90,19 @@ services:
       commerce-db:
         condition: service_healthy
 
+  # Agendador: "outbox:relay" a cada 15 min (reenvia ao Notification os eventos pendentes)
+  commerce-scheduler:
+    image: veridit-commerce:dev
+    command: ["php", "artisan", "schedule:work"]
+    restart: unless-stopped
+    volumes:
+      - ./backend/commerce:/var/www/html
+    depends_on:
+      commerce-app:
+        condition: service_started
+      commerce-db:
+        condition: service_healthy
+
   commerce-web:
     image: nginx:1.30-alpine
     ports:
@@ -99,6 +112,46 @@ services:
       - ./backend/commerce/docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - commerce-app
+
+  # ---------------- Notification Service (backend/notification/) — ADR-010 ----------------
+  notification-app:
+    build:
+      context: ./backend/notification
+      dockerfile: docker/php/Dockerfile
+      target: base
+    image: veridit-notification:dev
+    command: ["php-fpm", "-R"]   # dev only, see backend/notification/docker/php/fpm-dev.conf
+    volumes:
+      - ./backend/notification:/var/www/html
+      - ./backend/notification/docker/php/fpm-dev.conf:/usr/local/etc/php-fpm.d/zz-dev.conf:ro
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # Worker da fila do Notification: envia os e-mails (novas tentativas; depois, DLQ)
+  notification-queue:
+    image: veridit-notification:dev
+    command: ["php", "artisan", "queue:work", "--sleep=1"]
+    restart: unless-stopped
+    volumes:
+      - ./backend/notification:/var/www/html
+    depends_on:
+      notification-app:
+        condition: service_started
+      notification-db:
+        condition: service_healthy
+
+  notification-web:
+    image: nginx:1.30-alpine
+    ports:
+      - "127.0.0.1:8002:80"
+    volumes:
+      - ./backend/notification:/var/www/html:ro
+      - ./backend/notification/docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - notification-app
 
   identity-db:
     <<: *postgres

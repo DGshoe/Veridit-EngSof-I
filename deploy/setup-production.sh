@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Veridit — configuração ÚNICA da produção local (Identity :8080 e Commerce :8081)
+# Veridit — configuração ÚNICA da produção local (Identity :8080, Commerce :8081 e Notification :8082)
 #
 # Uso (no Git Bash, a partir da raiz do repositório):
 #   bash deploy/setup-production.sh [PROD_ROOT]      # padrão: /c/veridit  (= C:\veridit)
@@ -11,6 +11,7 @@
 #       .env.production                     senhas dos 4 bancos (orquestração)
 #       backend/identity/.env.production    Identity (só a senha do SEU banco; par de chaves do JWT)
 #       backend/commerce/.env.production    Commerce (só a senha do SEU banco; só a chave PÚBLICA do JWT)
+#       backend/notification/.env.production Notification (só a senha do SEU banco; token que o Commerce usa)
 #   remote "production"         neste repositório
 #
 # Idempotente: pode rodar de novo (reinstala o hook; NÃO troca segredos existentes).
@@ -24,6 +25,7 @@ DEPLOY_DIR="$PROD_ROOT/producao-app"
 INFRA_ENV="$DEPLOY_DIR/.env.production"
 IDENTITY_ENV="$DEPLOY_DIR/backend/identity/.env.production"
 COMMERCE_ENV="$DEPLOY_DIR/backend/commerce/.env.production"
+NOTIFICATION_ENV="$DEPLOY_DIR/backend/notification/.env.production"
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
@@ -82,7 +84,7 @@ sed "s|__DEPLOY_DIR__|$DEPLOY_DIR|" deploy/post-receive > "$BARE_REPO/hooks/post
 chmod +x "$BARE_REPO/hooks/post-receive"
 
 echo ">> [3/4] Arquivos de ambiente em $DEPLOY_DIR"
-mkdir -p "$DEPLOY_DIR/backend/identity" "$DEPLOY_DIR/backend/commerce"
+mkdir -p "$DEPLOY_DIR/backend/identity" "$DEPLOY_DIR/backend/commerce" "$DEPLOY_DIR/backend/notification"
 
 # --- Migration from the old layout: one .env.production at the root (Identity + all DB passwords)
 if [ -f "$INFRA_ENV" ] && [ ! -f "$IDENTITY_ENV" ] && grep -qE '^APP_KEY=' "$INFRA_ENV"; then
@@ -168,10 +170,41 @@ else
       -e "s|^IDENTITY_JWT_PUBLIC_KEY=.*|IDENTITY_JWT_PUBLIC_KEY=$identity_public_key|" \
       -e "s|^COMMERCE_SERVICE_TOKEN=.*|COMMERCE_SERVICE_TOKEN=$(hex 32)|" \
       -e "s|^PAYMENTS_SIMULATOR_WEBHOOK_SECRET=.*|PAYMENTS_SIMULATOR_WEBHOOK_SECRET=$(hex 32)|" \
+      -e "s|^NOTIFICATION_SERVICE_TOKEN=.*|NOTIFICATION_SERVICE_TOKEN=|" \
       backend/commerce/.env.production.example > "$COMMERCE_ENV"
   assert_filled "$COMMERCE_ENV"
   echo "   backend/commerce/.env.production criado (só a chave PÚBLICA do Identity)"
 fi
+
+# --- Notification (ADR-010): only the password of ITS database + the token the Commerce outbox uses
+if [ -f "$NOTIFICATION_ENV" ]; then
+  echo "   backend/notification/.env.production já existe: mantido"
+else
+  notification_db_password="$(env_value NOTIFICATION_DB_PASSWORD "$INFRA_ENV")"
+  [ -n "$notification_db_password" ] || { echo "!! NOTIFICATION_DB_PASSWORD ausente em $INFRA_ENV" >&2; exit 1; }
+
+  sed -e "s|^APP_KEY=.*|APP_KEY=$(app_key)|" \
+      -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$notification_db_password|" \
+      -e "s|^NOTIFICATION_SERVICE_TOKEN=.*|NOTIFICATION_SERVICE_TOKEN=$(hex 32)|" \
+      backend/notification/.env.production.example > "$NOTIFICATION_ENV"
+  assert_filled "$NOTIFICATION_ENV"
+  echo "   backend/notification/.env.production criado"
+fi
+
+# Commerce -> Notification: same NOTIFICATION_SERVICE_TOKEN in both services (also upgrades older files)
+set_env() { # file key value: replace the line, or append it
+  if grep -qE "^$2=" "$1"; then sed -i "s|^$2=.*|$2=$3|" "$1"; else printf '\n%s=%s\n' "$2" "$3" >> "$1"; fi
+}
+notification_token="$(env_value NOTIFICATION_SERVICE_TOKEN "$NOTIFICATION_ENV")"
+[ -n "$notification_token" ] || { echo "!! NOTIFICATION_SERVICE_TOKEN vazio em $NOTIFICATION_ENV" >&2; exit 1; }
+if [ "$(env_value NOTIFICATION_SERVICE_TOKEN "$COMMERCE_ENV")" != "$notification_token" ]; then
+  set_env "$COMMERCE_ENV" NOTIFICATION_URL "http://notification-web"
+  set_env "$COMMERCE_ENV" NOTIFICATION_SERVICE_TOKEN "$notification_token"
+  echo "   NOTIFICATION_SERVICE_TOKEN copiado para o Commerce"
+fi
+# Purchase e-mails used to go through Identity: drop that obsolete token if a previous setup created it
+sed -i '/^IDENTITY_SERVICE_TOKEN=/d' "$IDENTITY_ENV" "$COMMERCE_ENV"
+assert_filled "$COMMERCE_ENV"
 
 echo ">> [4/4] Remote 'production' neste repositório"
 if git remote get-url production >/dev/null 2>&1; then
@@ -189,7 +222,8 @@ Pronto. Para publicar:
 Depois do deploy:
     Identity  http://localhost:8080/api/v1/health
     Commerce  http://localhost:8081/api/v1/health
-    Swagger   http://localhost:8080/api/documentation · http://localhost:8081/api/documentation
+    Notification http://localhost:8082/api/v1/health
+    Swagger   http://localhost:8080/api/documentation · :8081/api/documentation · :8082/api/documentation
     Mailpit   http://localhost:8026
     Admin     e-mail e senha em ADMIN_EMAIL / ADMIN_PASSWORD de $IDENTITY_ENV
 EOF

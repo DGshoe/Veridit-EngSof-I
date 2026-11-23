@@ -19,6 +19,13 @@ A confirmação chega pelo webhook assinado `POST /api/v1/webhooks/mercadopago`.
 única vez por pedido, mesmo que o aviso chegue repetido. As credenciais ficam em `.env`
 (`MERCADOPAGO_*`), nunca no Git.
 
+## E-mail de compra (REQ07)
+
+Pedido pago ou recusado gera um evento no outbox, entregue ao Identity (ADR-08), que envia o e-mail
+"Pagamento confirmado" ou "Pagamento não aprovado" ao endereço cadastrado do usuário. Exige o mesmo
+`IDENTITY_SERVICE_TOKEN` no `.env` dos dois serviços. Se o Identity estiver fora do ar, o envio é refeito
+automaticamente (fila + `outbox:relay` a cada 15 min no container `commerce-scheduler`).
+
 ## Dia a dia (comandos na raiz do monorepo)
 
 ```bash

@@ -135,6 +135,7 @@ class PaymentEventProcessor
             'order_id' => $order->id,
             'user_id' => $order->user_id,
             'package_code' => $order->package_code,
+            'package_name' => $order->package?->name ?? $order->package_code,
             'credits' => $order->credits,
             'amount_cents' => $order->amount_cents,
             'payment_method' => $order->payment_method->value,

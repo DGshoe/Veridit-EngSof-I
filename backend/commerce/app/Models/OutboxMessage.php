@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Jobs\RelayOutboxMessage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -16,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $occurred_at
  * @property ?Carbon $published_at
  * @property int $attempts
+ * @property ?string $last_error
  */
 class OutboxMessage extends Model
 {
@@ -42,6 +45,15 @@ class OutboxMessage extends Model
         $message->payload = ['event_id' => $message->id, 'type' => $type] + $payload;
         $message->save();
 
+        // Relay only after the business transaction commits (never for a rolled-back effect).
+        RelayOutboxMessage::dispatch($message->id)->afterCommit();
+
         return $message;
+    }
+
+    /** Events not yet delivered (oldest first). */
+    public function scopePending(Builder $query): Builder
+    {
+        return $query->whereNull('published_at')->orderBy('occurred_at');
     }
 }

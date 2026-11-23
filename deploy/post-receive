@@ -5,18 +5,18 @@
 # Instalado por deploy/setup-production.sh em <PROD_ROOT>/producao.git/hooks/post-receive.
 # Disparado por:  git push production main
 #
-#   1. roda os testes do Identity E do Commerce numa cópia TEMPORÁRIA do commit
+#   1. roda os testes do Identity, do Commerce e do Notification numa cópia TEMPORÁRIA do commit
 #      (a produção não é tocada); se algum falhar, o deploy é cancelado e a
 #      produção segue na versão anterior
 #   2. atualiza o código em producao-app/ (os .env.production, fora do Git, são preservados:
-#      raiz = senhas dos bancos; backend/identity e backend/commerce = cada serviço)
+#      raiz = senhas dos bancos; backend/identity, backend/commerce e backend/notification = cada serviço)
 #   3. build das imagens, 4. sobe os containers, 5. migrations/seed/Swagger/cache,
 #   6. confere o /health
 set -euo pipefail
 
 DEPLOY_DIR="__DEPLOY_DIR__"        # substituído pelo setup-production.sh
 BRANCH="main"
-HEALTH_URLS=("http://localhost:8080/api/v1/health" "http://localhost:8081/api/v1/health")
+HEALTH_URLS=("http://localhost:8080/api/v1/health" "http://localhost:8081/api/v1/health" "http://localhost:8082/api/v1/health")
 COMPOSE=(docker compose -p veridit_prod -f docker-compose.prod.yml --env-file .env.production)
 
 REPO_DIR="$(cd "${GIT_DIR:-.}" && pwd)"   # repositório bare (absoluto: mudamos de pasta abaixo)
@@ -33,7 +33,7 @@ deploy() {
   local short="${newrev:0:7}"
 
   local env_file
-  for env_file in .env.production backend/identity/.env.production backend/commerce/.env.production; do
+  for env_file in .env.production backend/identity/.env.production backend/commerce/.env.production backend/notification/.env.production; do
     [ -f "$DEPLOY_DIR/$env_file" ] \
       || fail "Falta $DEPLOY_DIR/$env_file (rode deploy/setup-production.sh). Deploy cancelado."
   done
@@ -57,6 +57,14 @@ deploy() {
 
   docker run --rm veridit-commerce:test php artisan test \
     || fail "Testes do Commerce falharam. Deploy cancelado; produção continua na versão anterior."
+
+  (
+    cd "$BUILD_DIR/backend/notification"
+    docker build -q -f docker/php/Dockerfile --target test -t veridit-notification:test . >/dev/null
+  ) || fail "Build da imagem de testes do Notification falhou. Deploy cancelado; produção continua na versão anterior."
+
+  docker run --rm veridit-notification:test php artisan test \
+    || fail "Testes do Notification falharam. Deploy cancelado; produção continua na versão anterior."
 
   # ---------------------------------------------------------------- 2. código
   log "[2/6] Atualizando o código em $DEPLOY_DIR"
@@ -89,6 +97,11 @@ deploy() {
   "${COMPOSE[@]}" exec -T commerce-app php artisan optimize
   "${COMPOSE[@]}" restart commerce-queue >/dev/null
 
+  # Notification: migrations (inbox, entregas e fila) + cache
+  "${COMPOSE[@]}" exec -T notification-app php artisan migrate --force
+  "${COMPOSE[@]}" exec -T notification-app php artisan optimize
+  "${COMPOSE[@]}" restart notification-queue >/dev/null
+
   # ---------------------------------------------------------------- 6. health
   log "[6/6] Verificando a saúde: ${HEALTH_URLS[*]}"
   local url ok
@@ -98,9 +111,9 @@ deploy() {
       if curl -fsS "$url"; then ok=1; echo; break; fi
       sleep 3
     done
-    [ -n "$ok" ] || fail "$url não respondeu 200. Veja: docker compose -p veridit_prod -f docker-compose.prod.yml logs app commerce-app"
+    [ -n "$ok" ] || fail "$url não respondeu 200. Veja: docker compose -p veridit_prod -f docker-compose.prod.yml logs app commerce-app notification-app"
   done
-  printf '\n>> Deploy OK: %s publicado (Identity http://localhost:8080 · Commerce http://localhost:8081)\n' "$short"
+  printf '\n>> Deploy OK: %s publicado (Identity http://localhost:8080 · Commerce http://localhost:8081 · Notification http://localhost:8082)\n' "$short"
 }
 
 while read -r oldrev newrev ref; do
