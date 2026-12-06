@@ -174,8 +174,22 @@ services:
             timeout: 3s
             retries: 10
 
+    evidence-storage:
+        image: minio/minio:latest
+        command: server /data --console-address ":9001"
+        restart: unless-stopped
+        environment:
+            MINIO_ROOT_USER: ${MINIO_ROOT_USER:-evidence-dev}
+            MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-evidence-dev-password}
+        ports:
+            - "127.0.0.1:9000:9000"
+            - "127.0.0.1:9001:9001"
+        volumes:
+            - evidence_storage_data:/data
+
 volumes:
     identity_db_data:
     commerce_db_data:
     evidence_db_data:
     notification_db_data:
+    evidence_storage_data:
