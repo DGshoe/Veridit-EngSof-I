@@ -1,58 +1,125 @@
-import { Header } from '../share/Header';
-import { Footer } from '../share/Footer';
-import { PageLayout } from '../share/PageLayout';
-import './Taking.css';
+
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Header } from "../share/Header";
+import { Footer } from "../share/Footer";
+import { PageLayout } from "../share/PageLayout";
+import { createCapture } from "../api/evidence";
+import "./Taking.css";
 
 export function Taking() {
-  return (
-    <div className="taking-layout">
-      <Header />
-      
-      <PageLayout 
-        tag="CAPTURA" 
-        title="Registro em andamento" 
-        description="Página de exemplo"
-      >
-        <div className="taking-content">
-          
-          {/* Coluna Esquerda - Simulação de Navegador */}
-          <div className="taking-card">
-            <div className="fake-browser">
-              <div className="browser-url">
-                https://example.com
-              </div>
-              <div className="browser-view">
-                <h4>Conteúdo de exemplo</h4>
-                <p>Imagem simétrica para apresentar o fluxo de registro.</p>
-                <p>Nenhuma página externa foi acessada ou gravada.</p>
-              </div>
-            </div>
+    const navigate = useNavigate();
 
-            <div className="taking-actions">
-              <button className="btn-primary">Concluir gravação</button>
-              <button className="btn-text">Cancelar demonstração</button>
-            </div>
-          </div>
+    const [url, setUrl] = useState("");
+    const [title, setTitle] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
 
-          {/* Coluna Direita - Informações de Captura */}
-          <div className="taking-card">
-            <span className="status-badge">Captura demonstrativa ativa</span>
-            
-            <h2 className="taking-title">Vídeo</h2>
-            
-            <p className="taking-description">
-              Conclua para salvar o registro de exemplo e disponibilizar a confirmação.
-            </p>
+    async function handleSubmit(event) {
+        event.preventDefault();
 
-            <div className="taking-alert">
-              Nenhuma captura real está em execução
-            </div>
-          </div>
+        setError("");
+        setLoading(true);
 
+        try {
+            const response = await createCapture({
+                url: url.trim(),
+                title: title.trim(),
+                type: "IMAGE"
+            });
+
+            navigate(`/conclusion?id=${encodeURIComponent(response.id)}`);
+        } catch (err) {
+            setError(err.message || "Não foi possível iniciar a captura.");
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    return (
+        <div className="taking-layout">
+            <Header />
+
+            <PageLayout
+                tag="CAPTURA"
+                title="Nova captura"
+                description="Informe a página que deseja registrar."
+            >
+                <div className="taking-content">
+                    <div className="taking-card">
+                        <h2 className="taking-title">Registrar página</h2>
+
+                        <form onSubmit={handleSubmit}>
+                            <label htmlFor="capture-title">
+                                Título
+                            </label>
+
+                            <input
+                                id="capture-title"
+                                type="text"
+                                value={title}
+                                onChange={(event) => setTitle(event.target.value)}
+                                placeholder="Ex.: Página institucional"
+                                maxLength={255}
+                                required
+                            />
+
+                            <label htmlFor="capture-url">
+                                URL da página
+                            </label>
+
+                            <input
+                                id="capture-url"
+                                type="url"
+                                value={url}
+                                onChange={(event) => setUrl(event.target.value)}
+                                placeholder="https://example.com"
+                                required
+                            />
+
+                            <p>
+                                A captura será realizada em segundo plano.
+                                Você poderá acompanhar o processamento na próxima tela.
+                            </p>
+
+                            {error && (
+                                <div className="taking-alert" role="alert">
+                                    {error}
+                                </div>
+                            )}
+
+                            <div className="taking-actions">
+                                <button
+                                    type="submit"
+                                    className="btn-primary"
+                                    disabled={loading}
+                                >
+                                    {loading ? "Enviando..." : "Iniciar captura"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div className="taking-card">
+                        <span className="status-badge">
+                            Captura de imagem
+                        </span>
+
+                        <h2 className="taking-title">Como funciona?</h2>
+
+                        <p className="taking-description">
+                            O Evidence acessa a URL informada, gera uma imagem
+                            da página e armazena o arquivo para consulta posterior.
+                        </p>
+
+                        <div className="taking-alert">
+                            Nesta versão, somente capturas de imagem estão disponíveis.
+                        </div>
+                    </div>
+                </div>
+            </PageLayout>
+
+            <Footer />
         </div>
-      </PageLayout>
-
-      <Footer />
-    </div>
-  );
+    );
 }
