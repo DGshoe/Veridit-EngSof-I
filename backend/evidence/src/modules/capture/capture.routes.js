@@ -9,7 +9,7 @@ const router = Router();
 
 router.post(
     "/captures",
-    // authMiddleware,
+    authMiddleware,
     createCapture
 );
 

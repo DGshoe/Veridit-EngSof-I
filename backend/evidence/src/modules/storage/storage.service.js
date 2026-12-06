@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import {
-    PutObjectCommand
+    PutObjectCommand,
+    GetObjectCommand
 } from "@aws-sdk/client-s3";
 
 import {
@@ -9,6 +10,20 @@ import {
 } from "../../config/storage.js";
 
 import bucket from "../../config/storage.js";
+
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+
+export async function createDownloadUrl(objectKey) {
+    const command = new GetObjectCommand({
+        Bucket: bucket,
+        Key: objectKey
+    });
+
+    return getSignedUrl(s3Client, command, {
+        expiresIn: 300
+    });
+}
 
 export async function uploadCapture({
     filePath,
