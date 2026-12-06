@@ -1,15 +1,14 @@
+
 {
   "name": "evidence",
   "version": "1.0.0",
-  "main": "app.js",
+  "type": "module",
+  "main": "src/server.js",
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "worker:capture": "node src/workers/capture.worker.js"
   },
-  "author": "",
-  "license": "ISC",
-  "description": "",
   "dependencies": {
     "bullmq": "^6.7.10",
     "cors": "^2.8.6",
@@ -17,12 +16,13 @@
     "express": "^5.3.0",
     "ioredis": "^6.1.0",
     "jsonwebtoken": "^9.0.3",
-    "nodemon": "^3.1.14",
     "pg": "^8.23.1",
     "pg-hstore": "^2.3.4",
+    "playwright": "^1.58.0",
     "sequelize": "^6.37.8"
   },
   "devDependencies": {
+    "nodemon": "^3.1.14",
     "sequelize-cli": "^6.6.5"
   }
 }

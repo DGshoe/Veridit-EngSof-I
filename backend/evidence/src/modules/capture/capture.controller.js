@@ -17,15 +17,19 @@ export async function createCapture(req, res) {
         }
 
         const capture = await startCapture({
-            userId: req.user.id,
+             userId: req.user.id,
             title,
             url,
             type
         });
 
-        return res.status(201).json({
-            message: "Captura solicitada com sucesso.",
-            data: capture
+        return res.status(202).json({
+            message: "Captura adicionada à fila de processamento.",
+            data: {
+                id: capture.id,
+                title: capture.title,
+                status: capture.status
+            }
         });
 
     } catch (error) {

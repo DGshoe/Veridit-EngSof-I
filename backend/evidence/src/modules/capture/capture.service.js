@@ -1,5 +1,6 @@
 
 import Capture from "../../models/Capture.js";
+import { captureQueue } from "../../config/queue.js";
 
 export async function startCapture(data) {
     let parsedUrl;
@@ -21,6 +22,25 @@ export async function startCapture(data) {
         type: data.type,
         status: "PENDING"
     });
+
+    try {
+        await captureQueue.add(
+            "process-capture",
+            {
+                captureId: capture.id
+            },
+            {
+                jobId: capture.id
+            }
+        );
+    } catch (error) {
+        await capture.update({
+            status: "FAILED",
+            finishedAt: new Date()
+        });
+
+        throw error;
+    }
 
     return capture;
 }
