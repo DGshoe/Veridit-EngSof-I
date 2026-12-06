@@ -11,6 +11,7 @@ import Capture from "../models/Capture.js";
 import sequelize from "../config/database.js";
 import { uploadCapture } from "../modules/storage/storage.service.js";
 import { ensureStorageBucket } from "../config/storage.js";
+import { validatePublicHttpUrl } from "../utils/url-security.js";
 
 const connection = {
     host: process.env.REDIS_HOST || "127.0.0.1",
@@ -55,6 +56,15 @@ async function processCapture(job) {
             viewport: {
                 width: 1440,
                 height: 900
+            }
+        });
+
+        await page.route("**/*", async (route) => {
+            try {
+                await validatePublicHttpUrl(route.request().url());
+                await route.continue();
+            } catch {
+                await route.abort("blockedbyclient");
             }
         });
 

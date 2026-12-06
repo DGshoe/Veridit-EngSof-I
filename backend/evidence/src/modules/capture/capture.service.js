@@ -1,15 +1,20 @@
 
 import Capture from "../../models/Capture.js";
 import { captureQueue } from "../../config/queue.js";
+import { validatePublicHttpUrl } from "../../utils/url-security.js";
 
 export async function startCapture(data) {
     let parsedUrl;
+
+
 
     try {
         parsedUrl = new URL(data.url);
     } catch {
         throw new Error("URL inválida.");
     }
+
+    await validatePublicHttpUrl(parsedUrl);
 
     if (!["http:", "https:"].includes(parsedUrl.protocol)) {
         throw new Error("Apenas URLs HTTP e HTTPS são permitidas.");
