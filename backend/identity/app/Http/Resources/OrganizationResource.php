@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Organization;
+use App\Support\Cnpj;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,6 +20,7 @@ class OrganizationResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'cnpj' => Cnpj::format($this->cnpj), // company data (public), shown in full
             'status' => $this->status->value,
             'my_role' => $request->user() ? $this->roleOf($request->user())?->value : null,
             'members_count' => $this->whenCounted('activeMemberships', fn () => $this->active_memberships_count),

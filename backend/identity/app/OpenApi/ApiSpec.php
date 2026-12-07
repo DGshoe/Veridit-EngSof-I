@@ -100,6 +100,7 @@ use OpenApi\Attributes as OA;
     properties: [
         new OA\Property(property: 'id', type: 'string', format: 'uuid', example: '01a1c600-0000-7000-8000-000000000001'),
         new OA\Property(property: 'name', type: 'string', example: 'Souza & Lima Advogados'),
+        new OA\Property(property: 'cnpj', type: 'string', nullable: true, description: 'Formatado. Nulo só em organizações criadas antes do campo existir.', example: '11.222.333/0001-81'),
         new OA\Property(property: 'status', type: 'string', enum: ['ativa', 'desativada'], example: 'ativa'),
         new OA\Property(property: 'my_role', type: 'string', enum: ['proprietario', 'administrador', 'membro'], nullable: true, example: 'proprietario'),
         new OA\Property(property: 'members_count', type: 'integer', example: 3),

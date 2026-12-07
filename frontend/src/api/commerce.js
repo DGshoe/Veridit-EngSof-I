@@ -44,6 +44,26 @@ export async function getOrder(id) {
   return res.data;
 }
 
+/**
+ * ADR-014 — sends credits from the logged user's wallet to another active member of the
+ * same organization. Same idempotencyKey = same transfer (no double sending on retry).
+ * Returns { transfer, balance }.
+ */
+export async function transferCredits({ organizationId, recipientUserId, amount, idempotencyKey }) {
+  const res = await authRequest('POST', '/wallet/transfers', {
+    organization_id: organizationId, recipient_user_id: recipientUserId, amount,
+  }, { ...commerce, headers: { 'Idempotency-Key': idempotencyKey } });
+  return res.data;
+}
+
+/** Transfers sent and received by the logged user (newest first). filters: { organizationId, direction, page } */
+export async function listTransfers({ organizationId, direction, page = 1 } = {}) {
+  const query = new URLSearchParams({ page: String(page), per_page: '20' });
+  if (organizationId) query.set('organization_id', organizationId);
+  if (direction) query.set('direction', direction);
+  return authRequest('GET', `/wallet/transfers?${query}`, undefined, commerce); // { data, meta }
+}
+
 /** Test environments only: simulate the provider's answer (aprovado | recusado). */
 export async function simulatePayment(id, outcome) {
   const res = await authRequest('POST', `/orders/${encodeURIComponent(id)}/simulate`, { outcome }, commerce);

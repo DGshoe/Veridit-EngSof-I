@@ -51,8 +51,11 @@ class OrganizationController extends Controller
         security: [['bearerAuth' => []]],
         tags: ['Organizações'],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
-            required: ['name'],
-            properties: [new OA\Property(property: 'name', type: 'string', minLength: 3, maxLength: 150, example: 'Souza & Lima Advogados')],
+            required: ['name', 'cnpj'],
+            properties: [
+                new OA\Property(property: 'name', type: 'string', minLength: 3, maxLength: 150, example: 'Souza & Lima Advogados'),
+                new OA\Property(property: 'cnpj', type: 'string', description: 'Com ou sem máscara; aceita o CNPJ alfanumérico. Único.', example: '11.222.333/0001-81'),
+            ],
         )),
         responses: [
             new OA\Response(response: 201, description: 'Organização criada', content: new OA\JsonContent(properties: [
@@ -65,7 +68,7 @@ class OrganizationController extends Controller
     )]
     public function store(OrganizationRequest $request): JsonResponse
     {
-        $organization = $this->organizations->create($request->user(), $request->validated('name'));
+        $organization = $this->organizations->create($request->user(), $request->validated('name'), $request->validated('cnpj'));
 
         return response()->json([
             'data' => new OrganizationResource($organization->loadCount('activeMemberships')),
@@ -99,13 +102,15 @@ class OrganizationController extends Controller
     #[OA\Patch(
         path: '/api/v1/organizations/{id}',
         operationId: 'renameOrganization',
-        summary: 'Renomear organização (proprietário ou administrador)',
+        summary: 'Alterar nome e/ou CNPJ da organização (proprietário ou administrador)',
         security: [['bearerAuth' => []]],
         tags: ['Organizações'],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid'))],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
-            required: ['name'],
-            properties: [new OA\Property(property: 'name', type: 'string', minLength: 3, maxLength: 150, example: 'Souza, Lima & Associados')],
+            properties: [
+                new OA\Property(property: 'name', type: 'string', minLength: 3, maxLength: 150, example: 'Souza, Lima & Associados'),
+                new OA\Property(property: 'cnpj', type: 'string', example: '11.222.333/0001-81'),
+            ],
         )),
         responses: [
             new OA\Response(response: 200, description: 'Organização atualizada', content: new OA\JsonContent(properties: [
@@ -121,7 +126,7 @@ class OrganizationController extends Controller
     {
         Gate::authorize('update', $organization);
 
-        $this->organizations->rename($organization, $request->validated('name'));
+        $this->organizations->update($organization, $request->organizationData());
 
         return response()->json(['data' => new OrganizationResource($organization->loadCount('activeMemberships'))]);
     }

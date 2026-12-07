@@ -78,6 +78,7 @@ class TransferEventTest extends TestCase
         $this->assertStringContainsString('**Maria Souza** transferiu **4 créditos** para você pela organização **Souza & Lima Advogados**', $text);
         $this->assertStringContainsString('07/12/2026 às 12:30', $text);
         $this->assertStringContainsString('Seu saldo agora é de **9 créditos**', $text);
+        $this->assertSame('https://veridit.test/organizacoes/'.$event['data']['organization_id'], $mail->actionUrl);
 
         // the recipient goes only to the delivery; a repeated event sends nothing new
         $stored = InboxEvent::query()->sole();

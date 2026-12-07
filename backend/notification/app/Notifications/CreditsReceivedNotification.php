@@ -17,7 +17,7 @@ class CreditsReceivedNotification extends OrganizationNotification
             ->line("**{$this->data['sender_name']}** transferiu **{$credits}** para você pela organização **{$this->organization()}**.")
             ->line("Data: {$this->dateTime('transferred_at')}.")
             ->line("Seu saldo agora é de **{$balance} ".($balance === 1 ? 'crédito' : 'créditos').'**.')
-            ->action('Ver meu extrato', $this->frontendUrl())
+            ->action('Ver na organização', $this->frontendUrl('/organizacoes/'.rawurlencode((string) $this->data['organization_id'])))
             ->salutation('Equipe Veridit');
     }
 }

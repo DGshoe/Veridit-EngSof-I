@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  *
  * @property string $id
  * @property string $name
+ * @property ?string $cnpj 14 characters, normalized; null only for organizations created before the column existed
  * @property OrganizationStatus $status
  * @property string $created_by
  * @property ?Carbon $deactivated_at
@@ -25,7 +26,7 @@ class Organization extends Model
 {
     use HasUuids;
 
-    protected $fillable = ['name', 'status', 'created_by', 'deactivated_at'];
+    protected $fillable = ['name', 'cnpj', 'status', 'created_by', 'deactivated_at'];
 
     /** @var array<string, mixed> */
     protected $attributes = ['status' => 'ativa'];

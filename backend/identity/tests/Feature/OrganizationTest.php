@@ -9,6 +9,7 @@ use App\Models\OrganizationMembership;
 use App\Models\OutboxMessage;
 use App\Models\User;
 use App\Services\OrganizationService;
+use App\Support\Cnpj;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -19,7 +20,15 @@ class OrganizationTest extends TestCase
 
     private function organization(User $owner, string $name = 'Souza & Lima Advogados'): Organization
     {
-        return app(OrganizationService::class)->create($owner, $name);
+        return app(OrganizationService::class)->create($owner, $name, self::newCnpj());
+    }
+
+    /** A valid, random numeric CNPJ (14 digits, normalized). */
+    public static function newCnpj(): string
+    {
+        $base = str_pad((string) random_int(1, 99_999_999), 8, '0', STR_PAD_LEFT).'0001';
+
+        return $base.Cnpj::checkDigits($base);
     }
 
     private function addMember(Organization $organization, User $user, OrganizationRole $role): OrganizationMembership
@@ -45,24 +54,82 @@ class OrganizationTest extends TestCase
     {
         $user = User::factory()->advogado()->create();
 
-        $id = $this->postJson('/api/v1/organizations', ['name' => '  Souza   & Lima  '], $this->bearer($this->loginAs($user)))
+        $id = $this->postJson('/api/v1/organizations', ['name' => '  Souza   & Lima  ', 'cnpj' => '11.222.333/0001-81'], $this->bearer($this->loginAs($user)))
             ->assertCreated()
             ->assertJsonPath('data.name', 'Souza & Lima')
+            ->assertJsonPath('data.cnpj', '11.222.333/0001-81')
             ->assertJsonPath('data.status', 'ativa')
             ->assertJsonPath('data.my_role', 'proprietario')
             ->assertJsonPath('data.members_count', 1)
             ->json('data.id');
 
         $this->assertSame(OrganizationRole::Owner, Organization::find($id)->roleOf($user));
+        $this->assertSame('11222333000181', Organization::find($id)->cnpj); // stored without mask
     }
 
-    public function test_organization_name_is_validated(): void
+    public function test_organization_name_and_cnpj_are_validated(): void
     {
         $user = User::factory()->create();
+        $auth = $this->bearer($this->loginAs($user));
 
-        $this->postJson('/api/v1/organizations', ['name' => 'ab'], $this->bearer($this->loginAs($user)))
+        $this->postJson('/api/v1/organizations', ['name' => 'ab', 'cnpj' => '11.222.333/0001-81'], $auth)
             ->assertUnprocessable()
             ->assertJsonPath('errors.name.0', 'O nome da organização deve ter pelo menos 3 caracteres.');
+
+        $this->postJson('/api/v1/organizations', ['name' => 'Souza & Lima'], $auth)
+            ->assertUnprocessable()->assertJsonPath('errors.cnpj.0', 'Informe o CNPJ da organização.');
+
+        foreach (['11.222.333/0001-82', '00.000.000/0000-00', '123', '11.222.333/0001-8A'] as $invalid) {
+            $this->postJson('/api/v1/organizations', ['name' => 'Souza & Lima', 'cnpj' => $invalid], $auth)
+                ->assertUnprocessable()->assertJsonPath('errors.cnpj.0', 'CNPJ inválido.');
+        }
+        $this->assertSame(0, Organization::query()->count());
+    }
+
+    public function test_cnpj_is_unique_even_among_deactivated_organizations(): void
+    {
+        $user = User::factory()->create();
+        $auth = $this->bearer($this->loginAs($user));
+        $this->postJson('/api/v1/organizations', ['name' => 'Primeira', 'cnpj' => '11222333000181'], $auth)->assertCreated();
+
+        $this->postJson('/api/v1/organizations', ['name' => 'Segunda', 'cnpj' => '11.222.333/0001-81'], $auth)
+            ->assertUnprocessable()->assertJsonPath('errors.cnpj.0', 'Já existe uma organização com este CNPJ.');
+
+        app(OrganizationService::class)->deactivate(Organization::query()->sole());
+        $this->postJson('/api/v1/organizations', ['name' => 'Segunda', 'cnpj' => '11.222.333/0001-81'], $auth)->assertUnprocessable();
+    }
+
+    public function test_accepts_the_alphanumeric_cnpj(): void
+    {
+        // Receita Federal's alphanumeric CNPJ (since July 2026), lower case and masked
+        $this->postJson('/api/v1/organizations', ['name' => 'Escritório Novo', 'cnpj' => '12.abc.345/01de-35'], $this->bearer($this->loginAs(User::factory()->create())))
+            ->assertCreated()->assertJsonPath('data.cnpj', '12.ABC.345/01DE-35');
+    }
+
+    public function test_managers_update_the_cnpj(): void
+    {
+        $owner = User::factory()->create();
+        $org = $this->organization($owner);
+        $other = $this->organization(User::factory()->create(), 'Outra');
+        $auth = $this->bearer($this->loginAs($owner));
+
+        $this->patchJson("/api/v1/organizations/{$org->id}", ['cnpj' => '11.222.333/0001-81'], $auth)
+            ->assertOk()->assertJsonPath('data.cnpj', '11.222.333/0001-81')->assertJsonPath('data.name', 'Souza & Lima Advogados');
+        // its own CNPJ again is fine; another organization's is not
+        $this->patchJson("/api/v1/organizations/{$org->id}", ['name' => 'Novo nome', 'cnpj' => '11222333000181'], $auth)->assertOk();
+        $this->patchJson("/api/v1/organizations/{$org->id}", ['cnpj' => Cnpj::format($other->cnpj)], $auth)
+            ->assertUnprocessable()->assertJsonValidationErrors('cnpj');
+        $this->patchJson("/api/v1/organizations/{$org->id}", ['cnpj' => ''], $auth)
+            ->assertUnprocessable()->assertJsonValidationErrors('cnpj');
+    }
+
+    public function test_cnpj_check_digits(): void
+    {
+        $this->assertTrue(Cnpj::isValid('11.222.333/0001-81'));
+        $this->assertTrue(Cnpj::isValid('12ABC34501DE35'));
+        $this->assertFalse(Cnpj::isValid('12ABC34501DE36'));
+        $this->assertFalse(Cnpj::isValid('11111111111111'));
+        $this->assertSame('11.222.333/0001-81', Cnpj::format('11222333000181'));
     }
 
     public function test_token_carries_organizations_and_roles(): void

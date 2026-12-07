@@ -10,6 +10,8 @@ import { Details } from './pages/Details'
 import { Confirmation } from './pages/Confirmation'
 import { Checkout } from './pages/Checkout';
 import { Payment, PaymentReturn } from './pages/Payment';
+import { Organizations } from './pages/Organizations';
+import { OrganizationDetail } from './pages/OrganizationDetail';
 import { GuestOnly, RequireAuth } from './auth/RequireAuth';
 
 export function App() {
@@ -34,6 +36,11 @@ export function App() {
       <Route path="/conclusion" element={<RequireAuth><Conclusion /></RequireAuth>} />
       <Route path="/details" element={<RequireAuth><Details /></RequireAuth>} />
       <Route path="/confirmation" element={<RequireAuth><Confirmation /></RequireAuth>} />
+      {/* ADR-013/014: organizações (Identity) e compartilhamento de créditos (Commerce) */}
+      <Route path="/organizacoes" element={<RequireAuth><Organizations /></RequireAuth>} />
+      <Route path="/organizacoes/:id" element={<RequireAuth><OrganizationDetail /></RequireAuth>} />
+      {/* Link do e-mail de convite (Notification): os convites recebidos ficam na lista de organizações */}
+      <Route path="/convites" element={<Navigate to="/organizacoes" replace />} />
 
       <Route path="*" element={<Navigate to="/auth/login" replace />} />
     </Routes>

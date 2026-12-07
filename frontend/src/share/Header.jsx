@@ -46,6 +46,7 @@ export function Header() {
           <Link to="/details">Meus registros</Link>
           <Link to="/packages">Comprar créditos</Link>
           <Link to="/confirmation">Confirmações</Link>
+          <Link to="/organizacoes">Organizações</Link>
         </nav>
       )}
 

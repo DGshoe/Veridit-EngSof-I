@@ -19,7 +19,7 @@ class OutboxRelayTest extends TestCase
     private function inviteSomeone(): void
     {
         $owner = User::factory()->create();
-        $org = app(OrganizationService::class)->create($owner, 'Souza & Lima');
+        $org = app(OrganizationService::class)->create($owner, 'Souza & Lima', '11222333000181');
         app(OrganizationService::class)->invite($org, $owner, User::factory()->create(['email' => 'joao@exemplo.com'])->email, OrganizationRole::Member);
     }
 

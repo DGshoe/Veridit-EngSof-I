@@ -25,10 +25,12 @@ Comunicação entre serviços: o front chama Identity e Commerce com o JWT do us
 compra no Notification; o Identity publica os eventos de organização (convites e vínculos, ADR-013). Em ambos:
 outbox → `POST /internal/events`. Nenhum serviço acessa o banco de outro.
 
-**Organizações (ADR-013/014):** escritórios com proprietário, administradores e membros (convite com aceite) no
-Identity. A organização **não tem saldo próprio**: cada membro compra para a própria carteira e qualquer membro pode
-**transferir** créditos para outro membro da mesma organização (Commerce, `POST /wallet/transfers`). A parte do
-Evidence (escopo das capturas) depende desse serviço, ainda não criado.
+**Organizações (ADR-013/014):** escritórios com nome, **CNPJ** (obrigatório e único), proprietário, administradores e
+membros (convite com aceite) no Identity. A organização **não tem saldo próprio**: cada membro compra para a própria
+carteira e qualquer membro pode **transferir** créditos para outro membro da mesma organização (Commerce,
+`POST /wallet/transfers`). No front-end, o menu **Organizações** (`/organizacoes`) cria a organização, mostra os
+convites recebidos e, em cada organização, os membros, convites, transferência de créditos e as ações do proprietário.
+A parte do Evidence (escopo das capturas) depende desse serviço, ainda não criado.
 
 ## Sumário
 

@@ -11,7 +11,7 @@ class MemberAddedNotification extends OrganizationNotification
     {
         return $this->mail('Você entrou em uma organização')
             ->line("Agora você faz parte da organização **{$this->organization()}** como **{$this->role()}**.")
-            ->action('Acessar o Veridit', $this->frontendUrl())
+            ->action('Ver a organização', $this->frontendUrl('/organizacoes/'.rawurlencode((string) $this->data['organization_id'])))
             ->salutation('Equipe Veridit');
     }
 }

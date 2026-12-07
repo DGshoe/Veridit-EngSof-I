@@ -144,9 +144,9 @@ e `membro`. A entrada é sempre por **convite com aceite** (expira em `ORGANIZAT
 | Método | Rota | Quem pode | Descrição |
 |---|---|---|---|
 | GET | `/organizations` | qualquer | Organizações ativas de que faço parte, com o meu papel |
-| POST | `/organizations` | qualquer | Cria a organização; quem cria vira o proprietário |
+| POST | `/organizations` | qualquer | Cria a organização (`name` e `cnpj` obrigatórios); quem cria vira o proprietário |
 | GET | `/organizations/{id}` | membro | Detalhe |
-| PATCH | `/organizations/{id}` | proprietário ou admin | Renomeia |
+| PATCH | `/organizations/{id}` | proprietário ou admin | Altera `name` e/ou `cnpj` |
 | DELETE | `/organizations/{id}` | proprietário | **Desativa**: encerra os vínculos, mantém o histórico; cada ex-membro mantém o próprio saldo |
 | POST | `/organizations/{id}/transfer-ownership` | proprietário | Passa a propriedade a outro membro (o antigo vira admin) |
 | GET | `/organizations/{id}/members` | membro | Membros ativos (e-mail dos outros mascarado) |
@@ -157,6 +157,12 @@ e `membro`. A entrada é sempre por **convite com aceite** (expira em `ORGANIZAT
 | GET | `/me/invitations` | qualquer | Meus convites pendentes |
 | POST | `/invitations/{inv}/accept` · `/decline` | convidado | Aceita ou recusa |
 | GET | `/internal/organizations/{id}/members/{user}` | `X-Service-Token` | **Contrato interno** (Commerce): vínculo, papel, nome e e-mail atuais do membro; 404 se não há vínculo ativo |
+
+**CNPJ:** obrigatório na criação e único entre todas as organizações, inclusive as desativadas. Aceita o valor
+com ou sem máscara e também o CNPJ alfanumérico (letras nas 12 primeiras posições, emitido desde julho de 2026).
+Fica gravado sem máscara (14 caracteres, maiúsculas) e a API devolve formatado (`11.222.333/0001-81`). É dado da
+empresa, por isso não é mascarado. Organizações criadas antes do campo existir ficam com `cnpj` nulo até o
+proprietário ou um administrador informar.
 
 O JWT traz a claim `orgs` (`[{id, role}]`), recalculada no `refresh`. Ela é só informativa: operações sensíveis
 (transferência de créditos entre membros, no Commerce) confirmam o vínculo atual na rota interna. Convites e mudanças de vínculo

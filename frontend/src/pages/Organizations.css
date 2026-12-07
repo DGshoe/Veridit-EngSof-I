@@ -1,0 +1,361 @@
+/* Organizations (ADR-013/014) — same palette as Checkout/Packages. */
+
+.org-layout {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.org-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: 100%;
+    text-align: left;
+}
+
+.org-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 24px;
+    align-items: start;
+}
+
+.org-card {
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+.org-card-highlight {
+    border: 2px solid #0b3b2e;
+}
+
+.org-card-danger {
+    border-color: #fecdca;
+}
+
+.org-card-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #0b3b2e;
+    margin-bottom: 16px;
+}
+
+.org-subtitle {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #4a6b5d;
+    margin: 24px 0 8px;
+}
+
+.org-hint {
+    font-size: 13px;
+    color: #6b7280;
+    line-height: 1.5;
+}
+
+.org-hint-top {
+    margin-bottom: 16px;
+}
+
+.org-mt {
+    margin-top: 16px;
+}
+
+.org-warning {
+    font-size: 13px;
+    line-height: 1.4;
+    padding: 10px 12px;
+    border-radius: 0 4px 4px 0;
+    background-color: #fffaeb;
+    border-left: 3px solid #b54708;
+    color: #93370d;
+}
+
+/* lists */
+
+.org-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+}
+
+.org-list-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid #f0f1f3;
+}
+
+.org-list li:last-child .org-list-item,
+.org-list > .org-list-item:last-child {
+    border-bottom: none;
+}
+
+.org-list-link {
+    text-decoration: none;
+    color: inherit;
+    padding: 14px 12px;
+    margin: 0 -12px;
+    border-radius: 6px;
+    transition: background-color 0.2s;
+}
+
+.org-list-link:hover {
+    background-color: #f5f7f5;
+}
+
+.org-list-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.org-list-text strong {
+    font-size: 15px;
+    color: #111827;
+}
+
+.org-list-text span {
+    font-size: 13px;
+    color: #6b7280;
+    overflow-wrap: anywhere;
+}
+
+/* data */
+
+.org-data {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.org-data dt {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #4a6b5d;
+    margin-bottom: 4px;
+}
+
+.org-data dd {
+    font-size: 15px;
+    color: #111827;
+    overflow-wrap: anywhere;
+}
+
+/* badges and amounts */
+
+.org-badge {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    background-color: #f3f4f6;
+    color: #374151;
+}
+
+.org-badge-proprietario {
+    background-color: #0b3b2e;
+    color: #ffffff;
+}
+
+.org-badge-administrador {
+    background-color: #e3ede8;
+    color: #0b3b2e;
+}
+
+.org-amount-in,
+.org-amount-out {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.org-amount-in {
+    color: #067647;
+}
+
+.org-amount-out {
+    color: #b42318;
+}
+
+/* forms */
+
+.org-form {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.org-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+}
+
+.org-form-grid-invite {
+    grid-template-columns: minmax(0, 1fr) 200px;
+}
+
+.org-form .input-group {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 16px;
+}
+
+.org-form .input-group label {
+    font-size: 14px;
+    font-weight: 500;
+    color: #111827;
+    margin-bottom: 8px;
+}
+
+.org-form .input-group input {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 15px;
+}
+
+.org-form .input-group input:focus,
+.org-select:focus {
+    outline: none;
+    border-color: #0b3b2e;
+    box-shadow: 0 0 0 1px #0b3b2e;
+}
+
+.org-select {
+    padding: 8px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 14px;
+    background-color: #ffffff;
+    color: #111827;
+}
+
+.org-select-full {
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 15px;
+}
+
+/* buttons */
+
+.org-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.org-actions-wrap {
+    flex-wrap: wrap;
+}
+
+.org-btn-primary,
+.org-btn-secondary,
+.org-btn-danger {
+    display: inline-block;
+    border-radius: 6px;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 0.2s, color 0.2s;
+    white-space: nowrap;
+}
+
+.org-btn-primary {
+    background-color: #0b3b2e;
+    color: #ffffff;
+    border: 1px solid #0b3b2e;
+}
+
+.org-btn-primary:hover:not(:disabled) {
+    background-color: #07291f;
+}
+
+.org-btn-secondary {
+    background-color: #ffffff;
+    color: #0b3b2e;
+    border: 1px solid #0b3b2e;
+}
+
+.org-btn-secondary:hover:not(:disabled) {
+    background-color: #f5f7f5;
+}
+
+.org-btn-danger {
+    background-color: #ffffff;
+    color: #b42318;
+    border: 1px solid #b42318;
+}
+
+.org-btn-danger:hover:not(:disabled) {
+    background-color: #fef3f2;
+}
+
+.org-btn-danger-link,
+.org-btn-link {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.org-btn-danger-link {
+    color: #b42318;
+}
+
+.org-btn-link {
+    color: #2d5a4c;
+    font-size: 14px;
+}
+
+.org-btn-danger-link:hover,
+.org-btn-link:hover {
+    text-decoration: underline;
+}
+
+.org-layout button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.org-divider {
+    border: none;
+    border-top: 1px solid #f0f1f3;
+    margin: 20px 0;
+}
+
+@media (max-width: 900px) {
+    .org-columns {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 560px) {
+    .org-form-grid,
+    .org-form-grid-invite {
+        grid-template-columns: 1fr;
+    }
+
+    .org-list-item {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}

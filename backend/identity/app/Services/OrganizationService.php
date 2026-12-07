@@ -35,10 +35,11 @@ class OrganizationService
     public const EVENT_MEMBER_REMOVED = 'identity.organization.member_removed';
 
     /** The creator becomes the owner. */
-    public function create(User $creator, string $name): Organization
+    /** @param string $cnpj normalized (Cnpj::normalize) and already validated */
+    public function create(User $creator, string $name, string $cnpj): Organization
     {
-        return DB::transaction(function () use ($creator, $name) {
-            $organization = Organization::query()->create(['name' => $name, 'created_by' => $creator->id]);
+        return DB::transaction(function () use ($creator, $name, $cnpj) {
+            $organization = Organization::query()->create(['name' => $name, 'cnpj' => $cnpj, 'created_by' => $creator->id]);
 
             $organization->memberships()->create(['user_id' => $creator->id, 'role' => OrganizationRole::Owner]);
 
@@ -46,9 +47,10 @@ class OrganizationService
         });
     }
 
-    public function rename(Organization $organization, string $name): Organization
+    /** @param array{name?: string, cnpj?: string} $attributes validated by OrganizationRequest */
+    public function update(Organization $organization, array $attributes): Organization
     {
-        $organization->update(['name' => $name]);
+        $organization->update(array_intersect_key($attributes, array_flip(['name', 'cnpj'])));
 
         return $organization;
     }
