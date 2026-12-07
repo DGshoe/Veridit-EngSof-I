@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\EventType;
+use App\Http\Middleware\EnsureServiceToken;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -12,9 +13,23 @@ use Illuminate\Validation\Rule;
  */
 class ReceiveEventRequest extends FormRequest
 {
+    /**
+     * EnsureServiceToken identified the producer; it may publish only its own
+     * event types (Commerce cannot send identity.* events and vice versa).
+     * Unknown types are left to validation (422).
+     */
     public function authorize(): bool
     {
-        return true; // EnsureServiceToken already authenticated the caller
+        $type = $this->eventType();
+
+        return $type === null
+            || $type->source() === $this->attributes->get(EnsureServiceToken::SOURCE_ATTRIBUTE);
+    }
+
+    protected function prepareForValidation(): void
+    {
+        // The authenticated producer is the source of truth, not the body.
+        $this->merge(['source' => $this->attributes->get(EnsureServiceToken::SOURCE_ATTRIBUTE, $this->input('source'))]);
     }
 
     /** @return array<string, mixed> */
@@ -46,7 +61,7 @@ class ReceiveEventRequest extends FormRequest
 
     /**
      * Only the keys declared for this event type are kept. The recipient
-     * (billing_name/billing_email) goes to the delivery, not to the inbox copy.
+     * (EventType::recipientKeys) goes to the delivery, not to the inbox copy.
      *
      * @return array<string, mixed>
      */

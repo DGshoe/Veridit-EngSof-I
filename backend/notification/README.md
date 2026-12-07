@@ -1,7 +1,8 @@
 # Veridit — Notification Service
 
 Envio dos e-mails do Veridit a partir de eventos dos outros serviços (ADR-010). Hoje: e-mail de compra
-aprovada ou recusada (REQ07), publicado pelo Commerce.
+aprovada ou recusada (REQ07), publicado pelo Commerce, e e-mails de organização (convite e mudanças de
+vínculo, ADR-013), publicados pelo Identity.
 
 - **API (dev):** http://localhost:8002/api/v1 · **Swagger:** http://localhost:8002/api/documentation
 - **Produção local:** http://localhost:8082
@@ -52,8 +53,20 @@ Commerce: pedido pago/recusado
 |---|---|---|
 | `commerce.order.paid` | `compra_aprovada` — "Pagamento confirmado" | `balance`, `paid_at` |
 | `commerce.order.failed` | `compra_recusada` — "Pagamento não aprovado" | `failed_at` |
+| `commerce.transfer.received` | `creditos_recebidos` — "Você recebeu créditos" | `transfer_id`, `organization_id`, `organization_name`, `user_id`, `recipient_name`, `recipient_email`, `sender_name`, `amount`, `balance`, `transferred_at` (sem os campos de pedido) |
+| `identity.organization.invitation_created` | `convite_organizacao` | `invitation_id`, `invited_by_name`, `expires_at` |
+| `identity.organization.member_added` | `membro_adicionado` | — |
+| `identity.organization.member_role_changed` | `cargo_alterado` | `previous_role` |
+| `identity.organization.member_removed` | `membro_removido` | `reason` |
 
-Respostas: **202** recebido e enfileirado · **200** evento já recebido · **401** token inválido · **422** envelope ou dados inválidos.
+Eventos do Identity trazem `organization_id`, `organization_name`, `user_id`, `role`, `recipient_name` e
+`recipient_email` (destinatário).
+
+**Um token por produtor:** o Commerce usa `NOTIFICATION_SERVICE_TOKEN` e o Identity `NOTIFICATION_IDENTITY_TOKEN`.
+O `source` do envelope é definido pelo token, e cada produtor só publica os próprios tipos (`commerce.*` /
+`identity.*`); caso contrário, **403**.
+
+Respostas: **202** recebido e enfileirado · **200** evento já recebido · **401** token inválido · **403** tipo de outro produtor · **422** envelope ou dados inválidos.
 
 ## Dia a dia (comandos na raiz do monorepo)
 
@@ -71,9 +84,10 @@ docker compose logs -f notification-app notification-queue            # logs
 |---|---|
 | `DB_PASSWORD` | Igual a `NOTIFICATION_DB_PASSWORD` do `.env` da raiz |
 | `NOTIFICATION_SERVICE_TOKEN` | Token que o Commerce envia em `X-Service-Token`; o **mesmo valor** vai no `.env` do Commerce |
+| `NOTIFICATION_IDENTITY_TOKEN` | Token do Identity; o **mesmo valor** vai em `NOTIFICATION_SERVICE_TOKEN` do `.env` do Identity |
 | `NOTIFICATION_DELIVERY_TRIES` | Tentativas de envio antes da DLQ (padrão 5) |
 | `MAIL_*` | SMTP. Dev e produção local usam o Mailpit (:8025 / :8026) |
 | `FRONTEND_URL` | Link do botão do e-mail |
 
-Na produção local, `deploy/setup-production.sh` cria o `.env.production` com token e senhas aleatórios e
-copia o token para o Commerce.
+Na produção local, `deploy/setup-production.sh` cria o `.env.production` com tokens e senhas aleatórios e
+copia cada token para o serviço produtor (Commerce e Identity).

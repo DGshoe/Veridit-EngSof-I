@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\OrganizationStatus;
 use App\Enums\UserStatus;
 use App\Enums\UserType;
 use App\Notifications\ResetPasswordNotification;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
@@ -103,7 +105,40 @@ class User extends Authenticatable implements JWTSubject
         return [
             'type' => $this->type->value,
             'pwv' => $this->passwordVersion(),
+            'orgs' => $this->organizationClaims(),
         ];
+    }
+
+    /**
+     * ADR-013 — organizations and roles of the user at the moment the token is
+     * issued: [{"id": "...", "role": "administrador"}]. Informational: services
+     * that authorize by organization confirm the CURRENT membership with
+     * Identity's API, since a role can change while the token is still valid.
+     *
+     * @return list<array{id: string, role: string}>
+     */
+    public function organizationClaims(): array
+    {
+        return $this->activeMemberships()
+            ->whereHas('organization', fn ($q) => $q->where('status', OrganizationStatus::Active))
+            ->orderBy('created_at')
+            ->get(['organization_id', 'role'])
+            ->map(fn (OrganizationMembership $m) => ['id' => $m->organization_id, 'role' => $m->role->value])
+            ->all();
+    }
+
+    // ---- Organizations (ADR-013) ----------------------------------------
+
+    /** @return HasMany<OrganizationMembership, $this> */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(OrganizationMembership::class);
+    }
+
+    /** @return HasMany<OrganizationMembership, $this> */
+    public function activeMemberships(): HasMany
+    {
+        return $this->memberships()->whereNull('ended_at');
     }
 
     /**

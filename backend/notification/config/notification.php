@@ -2,9 +2,14 @@
 
 return [
 
-    // Token other services send in "X-Service-Token" to POST /api/v1/internal/events.
-    // Empty = endpoint disabled (every call answers 401).
-    'service_token' => env('NOTIFICATION_SERVICE_TOKEN'),
+    // One token per producer service, sent in "X-Service-Token" to
+    // POST /api/v1/internal/events. The token identifies the producer: a service
+    // can only publish its own event types (commerce.* / identity.*).
+    // Empty = that producer is disabled (its calls answer 401).
+    'service_tokens' => [
+        'commerce' => env('NOTIFICATION_SERVICE_TOKEN'),        // same value as in Commerce's .env
+        'identity' => env('NOTIFICATION_IDENTITY_TOKEN'),       // = NOTIFICATION_SERVICE_TOKEN in Identity's .env
+    ],
 
     // Base of the only link the e-mails carry (ADR-010: no attachments, no public download links).
     'frontend_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost:5173'), '/'),

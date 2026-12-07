@@ -20,6 +20,7 @@
         <env name="APP_KEY" value="base64:Tm90aWZpY2F0aW9uLXRlc3Rpbmcta2V5LTMyYnl0ZXM="/>
         <env name="APP_LOCALE" value="pt_BR"/>
         <env name="NOTIFICATION_SERVICE_TOKEN" value="testing-only-service-token" force="true"/>
+        <env name="NOTIFICATION_IDENTITY_TOKEN" value="" force="true"/>
         <env name="NOTIFICATION_DELIVERY_TRIES" value="5" force="true"/>
         <env name="FRONTEND_URL" value="http://localhost:5173" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>

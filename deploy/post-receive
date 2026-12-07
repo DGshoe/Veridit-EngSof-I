@@ -89,13 +89,13 @@ deploy() {
   fi
   "${COMPOSE[@]}" exec -T app php artisan l5-swagger:generate
   "${COMPOSE[@]}" exec -T app php artisan optimize
-  "${COMPOSE[@]}" restart queue >/dev/null   # worker recarrega código e cache novos
+  "${COMPOSE[@]}" restart queue scheduler >/dev/null   # worker e agendador recarregam código e cache novos
 
   # Commerce: migrations + catálogo D2 (PackageSeeder é idempotente: roda a cada deploy)
   "${COMPOSE[@]}" exec -T commerce-app php artisan migrate --force
   "${COMPOSE[@]}" exec -T commerce-app php artisan db:seed --class=PackageSeeder --force
   "${COMPOSE[@]}" exec -T commerce-app php artisan optimize
-  "${COMPOSE[@]}" restart commerce-queue >/dev/null
+  "${COMPOSE[@]}" restart commerce-queue commerce-scheduler >/dev/null
 
   # Notification: migrations (inbox, entregas e fila) + cache
   "${COMPOSE[@]}" exec -T notification-app php artisan migrate --force

@@ -117,11 +117,28 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'type', type: 'string', enum: ['credito', 'debito'], example: 'credito'),
         new OA\Property(property: 'amount', type: 'integer', example: 25),
         new OA\Property(property: 'balance_after', type: 'integer', example: 25),
-        new OA\Property(property: 'reason', type: 'string', enum: ['compra', 'captura_imagem', 'captura_video'], example: 'compra'),
+        new OA\Property(property: 'reason', type: 'string', enum: ['compra', 'captura_imagem', 'captura_video', 'transferencia_enviada', 'transferencia_recebida'], example: 'compra'),
         new OA\Property(property: 'reference', properties: [
-            new OA\Property(property: 'type', type: 'string', enum: ['order', 'capture'], example: 'order'),
+            new OA\Property(property: 'type', type: 'string', enum: ['order', 'capture', 'transfer'], example: 'order'),
             new OA\Property(property: 'id', type: 'string', example: '01a1c715-2288-70be-853d-1f71581be333'),
         ], type: 'object'),
+        new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
+    ],
+)]
+#[OA\Schema(
+    schema: 'CreditTransfer',
+    description: 'ADR-014: créditos enviados de um membro a outro da mesma organização (imutável).',
+    required: ['id', 'direction', 'organization', 'sender_user_id', 'recipient_user_id', 'amount', 'created_at'],
+    properties: [
+        new OA\Property(property: 'id', type: 'string', format: 'uuid'),
+        new OA\Property(property: 'direction', type: 'string', enum: ['enviada', 'recebida'], description: 'Em relação ao usuário logado'),
+        new OA\Property(property: 'organization', properties: [
+            new OA\Property(property: 'id', type: 'string', format: 'uuid'),
+            new OA\Property(property: 'name', type: 'string', example: 'Silva & Souza Advogados'),
+        ], type: 'object'),
+        new OA\Property(property: 'sender_user_id', type: 'string', format: 'uuid'),
+        new OA\Property(property: 'recipient_user_id', type: 'string', format: 'uuid'),
+        new OA\Property(property: 'amount', type: 'integer', example: 5),
         new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
     ],
 )]

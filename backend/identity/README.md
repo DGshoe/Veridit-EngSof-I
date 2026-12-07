@@ -136,6 +136,32 @@ Base: `/api/v1`. Todas as respostas são JSON e as mensagens estão em portuguê
 | GET | `/users` | JWT | admin | Lista paginada. Filtros: `type`, `status`, `search`, `per_page` (≤ 50), `page` |
 | GET | `/users/{id}` | JWT | admin ou o próprio usuário | Detalhe de um usuário |
 
+### Organizações (ADR-013)
+
+Perfil de **organização** (escritório) com vínculos por papel: `proprietario` (um só, quem criou), `administrador`
+e `membro`. A entrada é sempre por **convite com aceite** (expira em `ORGANIZATION_INVITATION_TTL_DAYS` dias).
+
+| Método | Rota | Quem pode | Descrição |
+|---|---|---|---|
+| GET | `/organizations` | qualquer | Organizações ativas de que faço parte, com o meu papel |
+| POST | `/organizations` | qualquer | Cria a organização; quem cria vira o proprietário |
+| GET | `/organizations/{id}` | membro | Detalhe |
+| PATCH | `/organizations/{id}` | proprietário ou admin | Renomeia |
+| DELETE | `/organizations/{id}` | proprietário | **Desativa**: encerra os vínculos, mantém o histórico; cada ex-membro mantém o próprio saldo |
+| POST | `/organizations/{id}/transfer-ownership` | proprietário | Passa a propriedade a outro membro (o antigo vira admin) |
+| GET | `/organizations/{id}/members` | membro | Membros ativos (e-mail dos outros mascarado) |
+| PATCH | `/organizations/{id}/members/{user}` | proprietário | Troca o papel (`administrador`/`membro`) |
+| DELETE | `/organizations/{id}/members/{user}` | proprietário; admin só remove membro; qualquer um sai | Remove ou sai |
+| GET / POST | `/organizations/{id}/invitations` | proprietário ou admin | Lista / convida por e-mail (admin só convida `membro`). Limite 10/min |
+| DELETE | `/organizations/{id}/invitations/{inv}` | proprietário ou admin | Cancela convite pendente |
+| GET | `/me/invitations` | qualquer | Meus convites pendentes |
+| POST | `/invitations/{inv}/accept` · `/decline` | convidado | Aceita ou recusa |
+| GET | `/internal/organizations/{id}/members/{user}` | `X-Service-Token` | **Contrato interno** (Commerce): vínculo, papel, nome e e-mail atuais do membro; 404 se não há vínculo ativo |
+
+O JWT traz a claim `orgs` (`[{id, role}]`), recalculada no `refresh`. Ela é só informativa: operações sensíveis
+(transferência de créditos entre membros, no Commerce) confirmam o vínculo atual na rota interna. Convites e mudanças de vínculo
+geram eventos no outbox (`identity.organization.*`), publicados no Notification, que envia os e-mails.
+
 ### Usando o Swagger com JWT
 
 1. Abra `POST /api/v1/auth/login` → **Try it out** → informe e-mail e senha → **Execute**.
@@ -238,6 +264,17 @@ O seeder pode ser executado de novo sem duplicar o admin: ele atualiza o usuári
 | `MAIL_HOST` / `MAIL_PORT` | `mailpit` / `1025` | SMTP do Mailpit |
 | `MAIL_FROM_ADDRESS` | `nao-responda@veridit.local` | Remetente |
 | `L5_SWAGGER_GENERATE_ALWAYS` | dev `true` / prod `false` | No dev, regenera a cada acesso; na produção, é gerado no build/deploy |
+
+### Organizações e integração (ADR-013/014)
+
+| Variável | Valor | Descrição |
+|---|---|---|
+| `ORGANIZATION_INVITATION_TTL_DAYS` | `7` | Validade do convite |
+| `IDENTITY_SERVICE_TOKEN` | `openssl rand -hex 32` | Token que o Commerce envia à rota interna; o **mesmo valor** vai no `.env` do Commerce. Vazio = rota desligada (401) |
+| `NOTIFICATION_URL` | `http://notification-web` | URL interna do Notification |
+| `NOTIFICATION_SERVICE_TOKEN` | `openssl rand -hex 32` | = `NOTIFICATION_IDENTITY_TOKEN` do Notification. Vazio = eventos ficam pendentes no outbox |
+
+O container `scheduler` roda `outbox:relay` a cada 15 min (reenvia ao Notification os eventos pendentes).
 
 ---
 

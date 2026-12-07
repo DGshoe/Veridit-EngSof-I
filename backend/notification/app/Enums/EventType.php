@@ -9,8 +9,18 @@ namespace App\Enums;
  */
 enum EventType: string
 {
+    // Commerce — purchases (REQ07)
     case OrderPaid = 'commerce.order.paid';
     case OrderFailed = 'commerce.order.failed';
+
+    // Commerce — credits received from another member of the organization (ADR-014)
+    case TransferReceived = 'commerce.transfer.received';
+
+    // Identity — organization memberships (ADR-013)
+    case InvitationCreated = 'identity.organization.invitation_created';
+    case MemberAdded = 'identity.organization.member_added';
+    case MemberRoleChanged = 'identity.organization.member_role_changed';
+    case MemberRemoved = 'identity.organization.member_removed';
 
     /** Event contract versions this service understands (ADR-011: versioned contracts). */
     public const SUPPORTED_VERSIONS = [1];
@@ -21,12 +31,37 @@ enum EventType: string
         return array_column(self::cases(), 'value');
     }
 
+    /** Producer service allowed to publish this event (its token identifies it). */
+    public function source(): string
+    {
+        return strtok($this->value, '.');
+    }
+
     /** E-mail template sent for this event. */
     public function template(): string
     {
         return match ($this) {
             self::OrderPaid => 'compra_aprovada',
             self::OrderFailed => 'compra_recusada',
+            self::TransferReceived => 'creditos_recebidos',
+            self::InvitationCreated => 'convite_organizacao',
+            self::MemberAdded => 'membro_adicionado',
+            self::MemberRoleChanged => 'cargo_alterado',
+            self::MemberRemoved => 'membro_removido',
+        };
+    }
+
+    /**
+     * Keys of "data" holding the recipient. They go to the delivery only, never
+     * to the inbox copy of the event.
+     *
+     * @return array{name: string, email: string}
+     */
+    public function recipientKeys(): array
+    {
+        return match ($this) {
+            self::OrderPaid, self::OrderFailed => ['name' => 'billing_name', 'email' => 'billing_email'],
+            default => ['name' => 'recipient_name', 'email' => 'recipient_email'],
         };
     }
 
@@ -48,6 +83,15 @@ enum EventType: string
             'data.payment_method' => ['required', 'string', 'max:30'],
         ];
 
+        $membership = [
+            'data.organization_id' => ['required', 'uuid'],
+            'data.organization_name' => ['required', 'string', 'max:150'],
+            'data.user_id' => ['required', 'uuid'],
+            'data.recipient_name' => ['required', 'string', 'max:150'],
+            'data.recipient_email' => ['required', 'email', 'max:150'],
+            'data.role' => ['required', 'string', 'in:proprietario,administrador,membro'],
+        ];
+
         return match ($this) {
             self::OrderPaid => $order + [
                 'data.balance' => ['required', 'integer', 'min:0'],
@@ -55,6 +99,30 @@ enum EventType: string
             ],
             self::OrderFailed => $order + [
                 'data.failed_at' => ['required', 'date'],
+            ],
+            self::TransferReceived => [
+                'data.transfer_id' => ['required', 'uuid'],
+                'data.organization_id' => ['required', 'uuid'],
+                'data.organization_name' => ['required', 'string', 'max:150'],
+                'data.user_id' => ['required', 'uuid'],
+                'data.recipient_name' => ['required', 'string', 'max:150'],
+                'data.recipient_email' => ['required', 'email', 'max:150'],
+                'data.sender_name' => ['required', 'string', 'max:150'],
+                'data.amount' => ['required', 'integer', 'min:1'],
+                'data.balance' => ['required', 'integer', 'min:0'],
+                'data.transferred_at' => ['required', 'date'],
+            ],
+            self::InvitationCreated => $membership + [
+                'data.invitation_id' => ['required', 'uuid'],
+                'data.invited_by_name' => ['required', 'string', 'max:150'],
+                'data.expires_at' => ['required', 'date'],
+            ],
+            self::MemberAdded => $membership,
+            self::MemberRoleChanged => $membership + [
+                'data.previous_role' => ['required', 'string', 'in:proprietario,administrador,membro'],
+            ],
+            self::MemberRemoved => $membership + [
+                'data.reason' => ['required', 'string', 'in:removido,saiu,organizacao_desativada'],
             ],
         };
     }

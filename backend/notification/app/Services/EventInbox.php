@@ -33,20 +33,22 @@ class EventInbox
             // The queue uses this same database (QUEUE_CONNECTION=database), so the
             // inbox row, the delivery and the queued job are committed atomically.
             $event = DB::transaction(function () use ($type, $eventId, $version, $source, $occurredAt, $data) {
+                $recipient = $type->recipientKeys();
+
                 $event = InboxEvent::query()->create([
                     'id' => $eventId,
                     'type' => $type,
                     'version' => $version,
                     'source' => $source,
                     'occurred_at' => $occurredAt,
-                    'data' => array_diff_key($data, array_flip(['billing_name', 'billing_email'])),
+                    'data' => array_diff_key($data, array_flip($recipient)),
                     'received_at' => now(),
                 ]);
 
                 $delivery = $event->deliveries()->create([
                     'template' => $type->template(),
-                    'recipient_email' => mb_strtolower($data['billing_email']),
-                    'recipient_name' => $data['billing_name'],
+                    'recipient_email' => mb_strtolower($data[$recipient['email']]),
+                    'recipient_name' => $data[$recipient['name']],
                 ]);
 
                 SendEmail::dispatch($delivery->id);

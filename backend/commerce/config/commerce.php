@@ -34,6 +34,11 @@ return [
         // ADR-001: Identity's PUBLIC key only. Commerce can verify tokens, never issue them.
         'jwt_public_key' => PemKey::fromEnv(env('IDENTITY_JWT_PUBLIC_KEY')),
         'jwt_leeway' => (int) env('IDENTITY_JWT_LEEWAY', 0),
+
+        // ADR-013/014: token for Identity's internal API (current membership and
+        // role of a user in an organization). Same value as IDENTITY_SERVICE_TOKEN
+        // in Identity. Empty = credit transfers between members are unavailable (503).
+        'service_token' => env('IDENTITY_SERVICE_TOKEN'),
     ],
 
     // ADR-010/011: the outbox publishes domain events to the Notification Service

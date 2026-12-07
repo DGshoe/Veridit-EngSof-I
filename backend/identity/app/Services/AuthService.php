@@ -84,6 +84,12 @@ class AuthService
         $guard = $this->guard();
 
         try {
+            // ADR-013: "orgs" is recomputed on every refresh (it is not a
+            // persistent claim), so a refreshed token carries the current roles.
+            // The subject is read here only to build the claims; refresh()
+            // below is what validates the token.
+            $guard->claims(['orgs' => $this->currentOrganizationClaims($guard)]);
+
             // Validates signature, blacklist and the refresh window (not "exp"),
             // then blacklists the old token.
             $token = $guard->refresh();
@@ -91,6 +97,8 @@ class AuthService
             $user = User::query()->find($payload->get('sub'));
         } catch (JWTException) {
             throw new InvalidTokenException;
+        } finally {
+            $guard->claims([]); // inline claims must not leak into the next token issued
         }
 
         // Token from before a password reset (REQ02), deleted or blocked user:
@@ -104,6 +112,23 @@ class AuthService
         }
 
         return new IssuedToken($token, $user, $this->ttlSeconds());
+    }
+
+    /** @return list<array{id: string, role: string}> */
+    private function currentOrganizationClaims(JWTGuard $guard): array
+    {
+        $token = $guard->getToken();
+        if ($token === null) {
+            return [];
+        }
+
+        try {
+            $sub = $guard->manager()->getJWTProvider()->decode((string) $token)['sub'] ?? null;
+        } catch (JWTException) {
+            return []; // invalid signature: refresh() rejects it right after
+        }
+
+        return is_string($sub) ? (User::query()->find($sub)?->organizationClaims() ?? []) : [];
     }
 
     private function guard(): JWTGuard

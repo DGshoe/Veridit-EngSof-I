@@ -202,9 +202,35 @@ if [ "$(env_value NOTIFICATION_SERVICE_TOKEN "$COMMERCE_ENV")" != "$notification
   set_env "$COMMERCE_ENV" NOTIFICATION_SERVICE_TOKEN "$notification_token"
   echo "   NOTIFICATION_SERVICE_TOKEN copiado para o Commerce"
 fi
-# Purchase e-mails used to go through Identity: drop that obsolete token if a previous setup created it
-sed -i '/^IDENTITY_SERVICE_TOKEN=/d' "$IDENTITY_ENV" "$COMMERCE_ENV"
+# ADR-013/014 — Commerce -> Identity (current membership in an organization):
+# same IDENTITY_SERVICE_TOKEN in both services (generated once, kept afterwards)
+identity_token="$(env_value IDENTITY_SERVICE_TOKEN "$IDENTITY_ENV")"
+if [ -z "$identity_token" ]; then
+  identity_token="$(hex 32)"
+  set_env "$IDENTITY_ENV" IDENTITY_SERVICE_TOKEN "$identity_token"
+  echo "   IDENTITY_SERVICE_TOKEN gerado no Identity"
+fi
+if [ "$(env_value IDENTITY_SERVICE_TOKEN "$COMMERCE_ENV")" != "$identity_token" ]; then
+  set_env "$COMMERCE_ENV" IDENTITY_SERVICE_TOKEN "$identity_token"
+  echo "   IDENTITY_SERVICE_TOKEN copiado para o Commerce"
+fi
+
+# ADR-013 — Identity -> Notification (organization e-mails): its own producer token,
+# NOTIFICATION_IDENTITY_TOKEN in Notification = NOTIFICATION_SERVICE_TOKEN in Identity
+identity_notification_token="$(env_value NOTIFICATION_IDENTITY_TOKEN "$NOTIFICATION_ENV")"
+if [ -z "$identity_notification_token" ]; then
+  identity_notification_token="$(hex 32)"
+  set_env "$NOTIFICATION_ENV" NOTIFICATION_IDENTITY_TOKEN "$identity_notification_token"
+  echo "   NOTIFICATION_IDENTITY_TOKEN gerado no Notification"
+fi
+if [ "$(env_value NOTIFICATION_SERVICE_TOKEN "$IDENTITY_ENV")" != "$identity_notification_token" ]; then
+  set_env "$IDENTITY_ENV" NOTIFICATION_URL "http://notification-web"
+  set_env "$IDENTITY_ENV" NOTIFICATION_SERVICE_TOKEN "$identity_notification_token"
+  echo "   token do Notification copiado para o Identity"
+fi
+assert_filled "$IDENTITY_ENV"
 assert_filled "$COMMERCE_ENV"
+assert_filled "$NOTIFICATION_ENV"
 
 echo ">> [4/4] Remote 'production' neste repositório"
 if git remote get-url production >/dev/null 2>&1; then

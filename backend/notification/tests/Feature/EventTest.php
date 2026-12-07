@@ -25,7 +25,7 @@ class EventTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['notification.service_token' => self::TOKEN, 'notification.frontend_url' => 'https://veridit.test']);
+        config(['notification.service_tokens' => ['commerce' => self::TOKEN, 'identity' => ''], 'notification.frontend_url' => 'https://veridit.test']);
         Notification::fake();
     }
 
@@ -72,7 +72,7 @@ class EventTest extends TestCase
         $this->publish($this->paidEvent(), null)->assertUnauthorized()->assertExactJson(['message' => 'Não autenticado.']);
         $this->publish($this->paidEvent(), 'errado')->assertUnauthorized();
 
-        config(['notification.service_token' => '']);
+        config(['notification.service_tokens' => ['commerce' => '', 'identity' => '']]);
         $this->publish($this->paidEvent(), '')->assertUnauthorized();
 
         Notification::assertNothingSent();
@@ -152,8 +152,8 @@ class EventTest extends TestCase
     public function test_validation_of_the_envelope_and_of_the_event_data(): void
     {
         $this->publish(['type' => 'evidence.capture.done', 'version' => 2])->assertUnprocessable()
-            ->assertJsonValidationErrors(['event_id', 'type', 'version', 'source', 'occurred_at', 'data'])
-            ->assertJsonPath('errors.type.0', 'Tipo de evento não suportado. Use: commerce.order.paid, commerce.order.failed.');
+            ->assertJsonValidationErrors(['event_id', 'type', 'version', 'occurred_at', 'data'])
+            ->assertJsonPath('errors.type.0', 'Tipo de evento não suportado. Use: commerce.order.paid, commerce.order.failed, commerce.transfer.received, identity.organization.invitation_created, identity.organization.member_added, identity.organization.member_role_changed, identity.organization.member_removed.');
 
         $event = $this->paidEvent();
         unset($event['data']['balance'], $event['data']['billing_email']);

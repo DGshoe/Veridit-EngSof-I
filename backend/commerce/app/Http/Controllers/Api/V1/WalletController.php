@@ -45,7 +45,7 @@ class WalletController extends Controller
         path: '/api/v1/wallet/entries',
         operationId: 'walletEntries',
         summary: 'Extrato de créditos do usuário logado',
-        description: 'Lançamentos imutáveis (compras e capturas), mais recentes primeiro.',
+        description: 'Lançamentos imutáveis (compras, capturas e transferências entre membros), mais recentes primeiro.',
         security: [['bearerAuth' => []]],
         tags: ['Carteira'],
         parameters: [

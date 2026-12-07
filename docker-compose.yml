@@ -52,6 +52,19 @@ services:
       identity-db:
         condition: service_healthy
 
+  # Agendador: "outbox:relay" a cada 15 min (eventos de organização pendentes → Notification, ADR-013)
+  scheduler:
+    image: veridit-identity:dev
+    command: ["php", "artisan", "schedule:work"]
+    restart: unless-stopped
+    volumes:
+      - ./backend/identity:/var/www/html
+    depends_on:
+      app:
+        condition: service_started
+      identity-db:
+        condition: service_healthy
+
   web:
     image: nginx:1.30-alpine
     ports:

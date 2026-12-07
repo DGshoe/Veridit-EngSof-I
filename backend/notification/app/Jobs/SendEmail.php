@@ -4,6 +4,11 @@ namespace App\Jobs;
 
 use App\Enums\DeliveryStatus;
 use App\Models\EmailDelivery;
+use App\Notifications\CreditsReceivedNotification;
+use App\Notifications\MemberAddedNotification;
+use App\Notifications\MemberRemovedNotification;
+use App\Notifications\MemberRoleChangedNotification;
+use App\Notifications\OrganizationInvitationNotification;
 use App\Notifications\PurchaseApprovedNotification;
 use App\Notifications\PurchaseFailedNotification;
 use App\Support\Mask;
@@ -86,6 +91,11 @@ class SendEmail implements ShouldQueue
         return match ($delivery->template) {
             'compra_aprovada' => new PurchaseApprovedNotification($data, $delivery->recipient_name),
             'compra_recusada' => new PurchaseFailedNotification($data, $delivery->recipient_name),
+            'creditos_recebidos' => new CreditsReceivedNotification($data, $delivery->recipient_name),
+            'convite_organizacao' => new OrganizationInvitationNotification($data, $delivery->recipient_name),
+            'membro_adicionado' => new MemberAddedNotification($data, $delivery->recipient_name),
+            'cargo_alterado' => new MemberRoleChangedNotification($data, $delivery->recipient_name),
+            'membro_removido' => new MemberRemovedNotification($data, $delivery->recipient_name),
             default => throw new LogicException("Template desconhecido: {$delivery->template}"),
         };
     }

@@ -69,7 +69,8 @@ class OutboxRelay
 
     /**
      * Envelope v1 of a Commerce domain event. "data" is the outbox payload
-     * (order data + billing name/e-mail of the buyer; never the CPF).
+     * (order data + billing name/e-mail of the buyer, or transfer data + name/
+     * e-mail of the recipient; never the CPF).
      *
      * @return array<string, mixed>
      */
@@ -77,9 +78,11 @@ class OutboxRelay
     {
         $data = array_diff_key($message->payload, array_flip(['event_id', 'type']));
 
-        // Events recorded before package_name existed in the payload
-        $data['package_name'] ??= Package::query()->where('code', $data['package_code'] ?? null)->value('name')
-            ?? ($data['package_code'] ?? null);
+        // Order events recorded before package_name existed in the payload
+        if (str_starts_with($message->type, 'commerce.order.')) {
+            $data['package_name'] ??= Package::query()->where('code', $data['package_code'] ?? null)->value('name')
+                ?? ($data['package_code'] ?? null);
+        }
 
         return [
             'event_id' => $message->id,

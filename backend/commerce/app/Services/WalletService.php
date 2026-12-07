@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\LedgerEntryType;
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\LedgerConflictException;
+use App\Models\CreditTransfer;
 use App\Models\LedgerEntry;
 use App\Models\Wallet;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,39 @@ class WalletService
     public function debit(string $userId, int $amount, string $reason, string $referenceType, string $referenceId): array
     {
         return $this->book(LedgerEntryType::Debit, $userId, $amount, $reason, $referenceType, $referenceId);
+    }
+
+    /**
+     * ADR-014: moves credits from one personal wallet to another, atomically:
+     * one debit (sender) + one credit (recipient), both referencing the
+     * transfer. Must run inside the caller's transaction (with the transfer row),
+     * so an insufficient balance rolls everything back.
+     *
+     * @return array{sent: LedgerEntry, received: LedgerEntry}
+     *
+     * @throws InsufficientCreditsException
+     */
+    public function transfer(string $senderId, string $recipientId, int $amount, string $transferId): array
+    {
+        if ($senderId === $recipientId) {
+            throw new InvalidArgumentException('Remetente e destinatário devem ser diferentes.');
+        }
+
+        return DB::transaction(function () use ($senderId, $recipientId, $amount, $transferId) {
+            // Lock both wallets in a fixed order: crossed transfers (A→B and B→A at the
+            // same time) cannot deadlock.
+            $now = now();
+            Wallet::query()->insertOrIgnore([
+                ['user_id' => $senderId, 'balance' => 0, 'created_at' => $now, 'updated_at' => $now],
+                ['user_id' => $recipientId, 'balance' => 0, 'created_at' => $now, 'updated_at' => $now],
+            ]);
+            Wallet::query()->whereKey([$senderId, $recipientId])->orderBy('user_id')->lockForUpdate()->get();
+
+            [$sent] = $this->debit($senderId, $amount, CreditTransfer::REASON_SENT, CreditTransfer::REFERENCE_TYPE, $transferId);
+            [$received] = $this->credit($recipientId, $amount, CreditTransfer::REASON_RECEIVED, CreditTransfer::REFERENCE_TYPE, $transferId);
+
+            return ['sent' => $sent, 'received' => $received];
+        });
     }
 
     /** @return array{0: LedgerEntry, 1: bool} */

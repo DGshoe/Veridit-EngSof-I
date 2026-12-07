@@ -27,7 +27,7 @@ use OpenApi\Attributes as OA;
     type: 'apiKey',
     in: 'header',
     name: 'X-Service-Token',
-    description: 'Token de serviço (NOTIFICATION_SERVICE_TOKEN). Só para outros serviços do backend, nunca para o front-end.',
+    description: 'Token do serviço produtor (Commerce: NOTIFICATION_SERVICE_TOKEN; Identity: NOTIFICATION_IDENTITY_TOKEN). Cada produtor só publica os próprios tipos de evento. Nunca para o front-end.',
 )]
 #[OA\Tag(name: 'Saúde', description: 'Disponibilidade da API')]
 #[OA\Tag(name: 'Interno', description: 'Eventos de domínio publicados pelos outros serviços')]
@@ -40,11 +40,17 @@ use OpenApi\Attributes as OA;
     required: ['event_id', 'type', 'version', 'source', 'occurred_at', 'data'],
     properties: [
         new OA\Property(property: 'event_id', type: 'string', maxLength: 100, description: 'Id do evento no outbox de origem (chave do inbox)', example: '01a1ea0c-5f3e-7d21-9a52-0b5f7c1d2e3f'),
-        new OA\Property(property: 'type', type: 'string', enum: ['commerce.order.paid', 'commerce.order.failed'], example: 'commerce.order.paid'),
+        new OA\Property(property: 'type', type: 'string', enum: [
+            'commerce.order.paid', 'commerce.order.failed', 'commerce.transfer.received',
+            'identity.organization.invitation_created', 'identity.organization.member_added',
+            'identity.organization.member_role_changed', 'identity.organization.member_removed',
+        ], example: 'commerce.order.paid'),
         new OA\Property(property: 'version', type: 'integer', enum: [1], example: 1),
         new OA\Property(property: 'source', type: 'string', example: 'commerce'),
         new OA\Property(property: 'occurred_at', type: 'string', format: 'date-time', example: '2026-11-17T15:04:00+00:00'),
-        new OA\Property(property: 'data', description: 'commerce.order.paid exige `balance` e `paid_at`; commerce.order.failed exige `failed_at`.', properties: [
+        new OA\Property(property: 'data', description: 'Exemplo de compra: commerce.order.paid exige `balance` e `paid_at`; commerce.order.failed exige `failed_at`. '
+            .'commerce.transfer.received traz `transfer_id`, `organization_id`, `organization_name`, `user_id`, `recipient_name`, '
+            .'`recipient_email`, `sender_name`, `amount`, `balance`, `transferred_at`. Campos de cada tipo: README do serviço.', properties: [
             new OA\Property(property: 'order_id', type: 'string', format: 'uuid'),
             new OA\Property(property: 'user_id', type: 'string', format: 'uuid'),
             new OA\Property(property: 'billing_name', type: 'string', example: 'Maria Souza'),
@@ -68,7 +74,10 @@ use OpenApi\Attributes as OA;
             new OA\Property(property: 'type', type: 'string', example: 'commerce.order.paid'),
             new OA\Property(property: 'deliveries', type: 'array', items: new OA\Items(properties: [
                 new OA\Property(property: 'id', type: 'string', format: 'uuid'),
-                new OA\Property(property: 'template', type: 'string', enum: ['compra_aprovada', 'compra_recusada'], example: 'compra_aprovada'),
+                new OA\Property(property: 'template', type: 'string', enum: [
+                    'compra_aprovada', 'compra_recusada', 'creditos_recebidos', 'convite_organizacao',
+                    'membro_adicionado', 'cargo_alterado', 'membro_removido',
+                ], example: 'compra_aprovada'),
                 new OA\Property(property: 'status', type: 'string', enum: ['pendente', 'enviado', 'falhou'], example: 'pendente'),
             ], type: 'object')),
         ], type: 'object'),

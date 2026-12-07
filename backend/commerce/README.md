@@ -26,6 +26,26 @@ Pedido pago ou recusado gera um evento no outbox, publicado no [Notification Ser
 `NOTIFICATION_URL` e o mesmo `NOTIFICATION_SERVICE_TOKEN` no `.env` dos dois serviços. Se o Notification estiver
 fora do ar, a entrega é refeita automaticamente (fila + `outbox:relay` a cada 15 min no container `commerce-scheduler`).
 
+## Compartilhar créditos na organização (ADR-013/014)
+
+A organização (criada no Identity) **não tem saldo próprio**: cada membro compra para a própria carteira e pode
+**transferir** créditos para outro membro ativo da mesma organização.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| POST | `/api/v1/wallet/transfers` | Envia `amount` créditos para `recipient_user_id` em `organization_id`. `Idempotency-Key` evita transferência duplicada. Limite 20/min |
+| GET | `/api/v1/wallet/transfers` | Transferências enviadas e recebidas (`direction=enviada\|recebida`, `organization_id`) |
+
+O saldo sai de quem envia e entra em quem recebe na mesma transação; o extrato dos dois mostra o lançamento
+(`transferencia_enviada` / `transferencia_recebida`). O vínculo dos dois é confirmado no Identity na hora
+(`IDENTITY_SERVICE_TOKEN` igual nos dois serviços): quem foi removido ou teve a organização desativada não
+transfere mais (403), mesmo com o JWT ainda válido. Destinatário fora da organização ou saldo insuficiente → 422;
+Identity fora do ar → 503 e nada muda.
+
+Quem recebe ganha um e-mail "Você recebeu créditos" (remetente, organização, quantidade e saldo novo): a
+transferência grava o evento `commerce.transfer.received` no outbox, na mesma transação, e o relay publica no
+Notification. Nome e e-mail do destinatário vêm do Identity, na mesma consulta que confirma o vínculo.
+
 ## Dia a dia (comandos na raiz do monorepo)
 
 ```bash

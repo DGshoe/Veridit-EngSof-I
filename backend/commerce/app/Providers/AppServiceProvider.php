@@ -6,9 +6,11 @@ use App\Auth\IdentityTokenVerifier;
 use App\Payments\Gateways\MercadoPagoGateway;
 use App\Payments\Gateways\MercadoPagoPixGateway;
 use App\Payments\Gateways\SimulatorGateway;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Client\Factory as HttpClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -41,5 +43,10 @@ class AppServiceProvider extends ServiceProvider
         Auth::viaRequest('identity-jwt', fn (Request $request) => $this->app
             ->make(IdentityTokenVerifier::class)
             ->userFromRequest($request));
+
+        // ADR-014: credit transfers (each one also queries Identity twice)
+        RateLimiter::for('transfers', fn (Request $request) => Limit::perMinute(20)
+            ->by($request->user()?->id ?: $request->ip())
+            ->response(fn () => response()->json(['message' => 'Muitas transferências em pouco tempo. Tente de novo em instantes.'], 429)));
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\CreditTransferController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InternalCreditController;
 use App\Http\Controllers\Api\V1\MercadoPagoWebhookController;
@@ -26,6 +27,9 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/wallet', [WalletController::class, 'show']);
         Route::get('/wallet/entries', [WalletController::class, 'entries']);
+        // ADR-014: credit sharing between members of the same organization
+        Route::get('/wallet/transfers', [CreditTransferController::class, 'index']);
+        Route::post('/wallet/transfers', [CreditTransferController::class, 'store'])->middleware('throttle:transfers');
     });
 
     // Payment provider webhooks: authenticated by each provider's signature.

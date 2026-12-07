@@ -3,6 +3,7 @@
 use App\Exceptions\Auth\AccountBlockedException;
 use App\Exceptions\Auth\InvalidCredentialsException;
 use App\Exceptions\Auth\InvalidTokenException;
+use App\Http\Middleware\EnsureServiceToken;
 use App\Http\Middleware\EnsureTokenMatchesPassword;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserType;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'type' => EnsureUserType::class,
+            'service' => EnsureServiceToken::class,
         ]);
 
         // Authenticated API routes: valid JWT issued with the current password,

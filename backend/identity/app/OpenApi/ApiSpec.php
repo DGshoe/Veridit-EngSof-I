@@ -29,7 +29,17 @@ use OpenApi\Attributes as OA;
 #[OA\Tag(name: 'Saúde', description: 'Disponibilidade da API')]
 #[OA\Tag(name: 'Autenticação', description: 'Cadastro, login, logout e renovação de token')]
 #[OA\Tag(name: 'Senha', description: 'Recuperação e redefinição de senha')]
+#[OA\SecurityScheme(
+    securityScheme: 'serviceToken',
+    type: 'apiKey',
+    in: 'header',
+    name: 'X-Service-Token',
+    description: 'Token entre serviços (IDENTITY_SERVICE_TOKEN). Só para Commerce/Evidence; nunca para o front-end.',
+)]
 #[OA\Tag(name: 'Usuários', description: 'Consultas de usuários')]
+#[OA\Tag(name: 'Organizações', description: 'Perfil de organização e vínculos por cargo (ADR-013)')]
+#[OA\Tag(name: 'Convites', description: 'Entrada de usuários já cadastrados em uma organização (ADR-013)')]
+#[OA\Tag(name: 'Interno', description: 'Contratos entre serviços (X-Service-Token)')]
 
 // ---- Schemas -------------------------------------------------------------
 
@@ -82,6 +92,58 @@ use OpenApi\Attributes as OA;
     schema: 'Message',
     required: ['message'],
     properties: [new OA\Property(property: 'message', type: 'string')],
+)]
+#[OA\Schema(
+    schema: 'Organization',
+    description: 'Organização (ADR-013). `my_role` é o cargo do usuário logado.',
+    required: ['id', 'name', 'status'],
+    properties: [
+        new OA\Property(property: 'id', type: 'string', format: 'uuid', example: '01a1c600-0000-7000-8000-000000000001'),
+        new OA\Property(property: 'name', type: 'string', example: 'Souza & Lima Advogados'),
+        new OA\Property(property: 'status', type: 'string', enum: ['ativa', 'desativada'], example: 'ativa'),
+        new OA\Property(property: 'my_role', type: 'string', enum: ['proprietario', 'administrador', 'membro'], nullable: true, example: 'proprietario'),
+        new OA\Property(property: 'members_count', type: 'integer', example: 3),
+        new OA\Property(property: 'created_at', type: 'string', format: 'date-time', example: '2026-12-07T12:00:00+00:00'),
+        new OA\Property(property: 'deactivated_at', type: 'string', format: 'date-time', nullable: true, example: null),
+    ],
+)]
+#[OA\Schema(
+    schema: 'Member',
+    description: 'Membro de uma organização. O e-mail de outros membros vem mascarado.',
+    properties: [
+        new OA\Property(property: 'user', properties: [
+            new OA\Property(property: 'id', type: 'string', format: 'uuid'),
+            new OA\Property(property: 'name', type: 'string', example: 'João Lima'),
+            new OA\Property(property: 'email', type: 'string', example: 'j***@exemplo.com'),
+        ], type: 'object'),
+        new OA\Property(property: 'role', type: 'string', enum: ['proprietario', 'administrador', 'membro'], example: 'membro'),
+        new OA\Property(property: 'joined_at', type: 'string', format: 'date-time'),
+    ],
+)]
+#[OA\Schema(
+    schema: 'Invitation',
+    description: 'Convite para uma organização.',
+    properties: [
+        new OA\Property(property: 'id', type: 'string', format: 'uuid'),
+        new OA\Property(property: 'organization', properties: [
+            new OA\Property(property: 'id', type: 'string', format: 'uuid'),
+            new OA\Property(property: 'name', type: 'string', example: 'Souza & Lima Advogados'),
+        ], type: 'object'),
+        new OA\Property(property: 'role', type: 'string', enum: ['administrador', 'membro'], example: 'membro'),
+        new OA\Property(property: 'status', type: 'string', enum: ['pendente', 'aceito', 'recusado', 'cancelado', 'expirado'], example: 'pendente'),
+        new OA\Property(property: 'invited_user', properties: [
+            new OA\Property(property: 'id', type: 'string', format: 'uuid'),
+            new OA\Property(property: 'name', type: 'string', example: 'João Lima'),
+            new OA\Property(property: 'email', type: 'string', example: 'j***@exemplo.com'),
+        ], type: 'object'),
+        new OA\Property(property: 'invited_by', properties: [
+            new OA\Property(property: 'id', type: 'string', format: 'uuid'),
+            new OA\Property(property: 'name', type: 'string', example: 'Maria Souza'),
+        ], type: 'object'),
+        new OA\Property(property: 'expires_at', type: 'string', format: 'date-time'),
+        new OA\Property(property: 'responded_at', type: 'string', format: 'date-time', nullable: true),
+        new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
+    ],
 )]
 #[OA\Schema(
     schema: 'PaginationMeta',

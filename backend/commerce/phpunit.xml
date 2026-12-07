@@ -34,6 +34,7 @@
         <env name="MERCADOPAGO_NOTIFICATION_URL" value="" force="true"/>
         <env name="MERCADOPAGO_API_URL" value="https://api.mercadopago.invalid" force="true"/>
         <env name="IDENTITY_URL" value="http://identity.test" force="true"/>
+        <env name="IDENTITY_SERVICE_TOKEN" value="testing-only-identity-token" force="true"/>
         <env name="NOTIFICATION_URL" value="http://notification.test" force="true"/>
         <env name="NOTIFICATION_SERVICE_TOKEN" value="" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>

@@ -21,8 +21,14 @@ Este é o **monorepo** do projeto: backend e front-end no mesmo repositório, em
 O Evidence ainda não foi implementado; o banco dele já é criado vazio.
 
 Comunicação entre serviços: o front chama Identity e Commerce com o JWT do usuário; o Commerce consulta o Identity
-(`/me`) e publica os eventos de compra no Notification (outbox → `POST /internal/events`). Nenhum serviço acessa
-o banco de outro.
+(`/me` e, nas transferências de créditos, o vínculo atual em `/internal/organizations/…`) e publica os eventos de
+compra no Notification; o Identity publica os eventos de organização (convites e vínculos, ADR-013). Em ambos:
+outbox → `POST /internal/events`. Nenhum serviço acessa o banco de outro.
+
+**Organizações (ADR-013/014):** escritórios com proprietário, administradores e membros (convite com aceite) no
+Identity. A organização **não tem saldo próprio**: cada membro compra para a própria carteira e qualquer membro pode
+**transferir** créditos para outro membro da mesma organização (Commerce, `POST /wallet/transfers`). A parte do
+Evidence (escopo das capturas) depende desse serviço, ainda não criado.
 
 ## Sumário
 
@@ -72,7 +78,11 @@ cp backend/notification/.env.example backend/notification/.env
 - em `backend/commerce/.env`, `DB_PASSWORD` = `COMMERCE_DB_PASSWORD` da raiz;
 - em `backend/notification/.env`, `DB_PASSWORD` = `NOTIFICATION_DB_PASSWORD` da raiz;
 - gere um token (`openssl rand -hex 32`) e coloque o **mesmo valor** em `NOTIFICATION_SERVICE_TOKEN` no `.env`
-  do Notification e no do Commerce (sem ele, os e-mails de compra ficam pendentes no outbox).
+  do Notification e no do Commerce (sem ele, os e-mails de compra ficam pendentes no outbox);
+- gere outro e coloque o mesmo valor em `NOTIFICATION_IDENTITY_TOKEN` (Notification) e `NOTIFICATION_SERVICE_TOKEN`
+  (Identity): e-mails de organização;
+- gere outro e coloque o mesmo valor em `IDENTITY_SERVICE_TOKEN` no Identity e no Commerce (sem ele, as
+  transferências de créditos entre membros respondem 503).
 
 > As senhas dos bancos só são aplicadas quando o volume é criado (primeira subida).
 
@@ -167,11 +177,12 @@ aleatórios** (diferentes do dev) e o remote `production`:
 | Arquivo em `producao-app/` | Conteúdo |
 |---|---|
 | `.env.production` | Senhas dos 4 bancos (orquestração) |
-| `backend/identity/.env.production` | Identity: `APP_KEY`, par de chaves do JWT, senha do **seu** banco, admin |
-| `backend/commerce/.env.production` | Commerce: só a **chave pública** do JWT, senha do **seu** banco, credenciais de pagamento, token do Notification |
-| `backend/notification/.env.production` | Notification: `APP_KEY`, senha do **seu** banco, `NOTIFICATION_SERVICE_TOKEN` (o mesmo é copiado para o Commerce) |
+| `backend/identity/.env.production` | Identity: `APP_KEY`, par de chaves do JWT, senha do **seu** banco, admin, `IDENTITY_SERVICE_TOKEN` e token do Notification |
+| `backend/commerce/.env.production` | Commerce: só a **chave pública** do JWT, senha do **seu** banco, credenciais de pagamento, tokens do Notification e do Identity |
+| `backend/notification/.env.production` | Notification: `APP_KEY`, senha do **seu** banco, um token por produtor (`NOTIFICATION_SERVICE_TOKEN` → Commerce, `NOTIFICATION_IDENTITY_TOKEN` → Identity) |
 
-Pode ser executado de novo: reinstala o hook e **não** troca segredos existentes. Também migra uma produção
+Pode ser executado de novo: reinstala o hook, **não** troca segredos existentes e acrescenta os que faltarem
+(ex.: os tokens das organizações numa produção antiga). Também migra uma produção
 do layout antigo (um `.env.production` único), guardando um backup.
 
 ### 3.2 Publicar
