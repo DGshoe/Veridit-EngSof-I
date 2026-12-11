@@ -159,4 +159,60 @@ class WalletTest extends TestCase
         // A user JWT is not enough
         $this->consume('cap-1', 'imagem', $this->asUser($this->userId))->assertUnauthorized();
     }
+
+    private function refund(string $captureId, ?string $userId = null, array $headers = self::SERVICE)
+    {
+        return $this->postJson('/api/v1/internal/credits/refund', [
+            'user_id' => $userId ?? $this->userId, 'capture_id' => $captureId,
+        ], $headers);
+    }
+
+    public function test_refund_gives_back_the_debited_credits(): void
+    {
+        $this->wallet()->credit($this->userId, 10, 'compra', 'order', 'pedido-1');
+        $this->consume('cap-1', 'video')->assertCreated();
+
+        $this->refund('cap-1')->assertCreated()
+            ->assertJsonPath('data.entry.type', 'credito')
+            ->assertJsonPath('data.entry.amount', 2)
+            ->assertJsonPath('data.entry.reason', 'estorno_captura_video')
+            ->assertJsonPath('data.balance', 10);
+    }
+
+    public function test_repeated_refund_for_the_same_capture_credits_once(): void
+    {
+        $this->wallet()->credit($this->userId, 10, 'compra', 'order', 'pedido-1');
+        $this->consume('cap-1', 'imagem')->assertCreated();
+
+        $entryId = $this->refund('cap-1')->assertCreated()->json('data.entry.id');
+        $this->refund('cap-1')->assertOk()->assertJsonPath('data.entry.id', $entryId)->assertJsonPath('data.balance', 10);
+
+        $this->assertSame(10, $this->wallet()->balanceOf($this->userId));
+    }
+
+    public function test_refund_without_a_debit_is_404(): void
+    {
+        $this->refund('cap-never-debited')->assertNotFound();
+    }
+
+    public function test_refund_of_another_users_capture_is_404(): void
+    {
+        $this->wallet()->credit($this->userId, 10, 'compra', 'order', 'pedido-1');
+        $this->consume('cap-1', 'imagem')->assertCreated();
+
+        $this->refund('cap-1', (string) Str::uuid())->assertNotFound();
+        $this->assertSame(9, $this->wallet()->balanceOf($this->userId));
+    }
+
+    public function test_refund_validates_input(): void
+    {
+        $this->postJson('/api/v1/internal/credits/refund', ['user_id' => 'x'], self::SERVICE)
+            ->assertUnprocessable()->assertJsonValidationErrors(['user_id', 'capture_id']);
+    }
+
+    public function test_refund_requires_the_service_token(): void
+    {
+        $this->refund('cap-1', headers: [])->assertUnauthorized();
+        $this->refund('cap-1', headers: $this->asUser($this->userId))->assertUnauthorized();
+    }
 }

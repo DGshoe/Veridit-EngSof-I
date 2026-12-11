@@ -38,6 +38,7 @@ class SwaggerTest extends TestCase
             'get /api/v1/wallet' => 'bearerAuth',
             'get /api/v1/wallet/entries' => 'bearerAuth',
             'post /api/v1/internal/credits/consume' => 'serviceToken',
+            'post /api/v1/internal/credits/refund' => 'serviceToken',
         ];
 
         foreach ($expected as $endpoint => $scheme) {

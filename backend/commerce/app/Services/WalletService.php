@@ -42,6 +42,22 @@ class WalletService
         return $this->book(LedgerEntryType::Debit, $userId, $amount, $reason, $referenceType, $referenceId);
     }
 
+    public function refundDebit(string $userId, string $referenceType, string $referenceId): ?array
+    {
+        $debit = LedgerEntry::query()
+            ->where('user_id', $userId)
+            ->where('reference_type', $referenceType)
+            ->where('reference_id', $referenceId)
+            ->where('type', LedgerEntryType::Debit)
+            ->first();
+
+        if (! $debit) {
+            return null;
+        }
+
+        return $this->credit($userId, $debit->amount, 'estorno_'.$debit->reason, $referenceType, $referenceId);
+    }
+
     /** @return array{0: LedgerEntry, 1: bool} */
     private function book(LedgerEntryType $type, string $userId, int $amount, string $reason, string $referenceType, string $referenceId): array
     {

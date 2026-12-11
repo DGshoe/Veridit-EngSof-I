@@ -123,6 +123,7 @@ use OpenApi\Attributes as OA;
             new OA\Property(property: 'id', type: 'string', example: '01a1c715-2288-70be-853d-1f71581be333'),
         ], type: 'object'),
         new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
+        new OA\Property(property: 'reason', type: 'string', enum: ['compra', 'captura_imagem', 'captura_video', 'transferencia_enviada', 'transferencia_recebida', 'estorno_captura_imagem', 'estorno_captura_video'], example: 'compra'),
     ],
 )]
 #[OA\Schema(

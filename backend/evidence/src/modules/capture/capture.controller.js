@@ -1,5 +1,9 @@
 
 import { startCapture } from "./capture.service.js";
+import {
+    InsufficientCreditsError,
+    CommerceUnavailableError
+} from "../credits/credits.client.js";
 
 export async function createCapture(req, res) {
     try {

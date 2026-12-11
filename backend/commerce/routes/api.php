@@ -26,6 +26,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/wallet', [WalletController::class, 'show']);
         Route::get('/wallet/entries', [WalletController::class, 'entries']);
+        Route::post('/credits/refund', [InternalCreditController::class, 'refund']);
     });
 
     // Payment provider webhooks: authenticated by each provider's signature.

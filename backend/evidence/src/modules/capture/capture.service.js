@@ -2,6 +2,13 @@
 import Capture from "../../models/Capture.js";
 import { captureQueue } from "../../config/queue.js";
 import { validatePublicHttpUrl } from "../../utils/url-security.js";
+import {
+    chargeCaptureCredits,
+    refundCreditsOrLog,
+    InsufficientCreditsError
+} from "../credits/credits.client.js";
+
+const CAPTURE_TYPES = ["IMAGE", "VIDEO"];
 
 export async function startCapture(data) {
     let parsedUrl;
@@ -16,6 +23,10 @@ export async function startCapture(data) {
 
     await validatePublicHttpUrl(parsedUrl);
 
+    if (!CAPTURE_TYPES.includes(data.type)) {
+        throw new Error("Tipo de captura inválido.");
+    }
+
     if (!["http:", "https:"].includes(parsedUrl.protocol)) {
         throw new Error("Apenas URLs HTTP e HTTPS são permitidas.");
     }
@@ -27,6 +38,8 @@ export async function startCapture(data) {
         type: data.type,
         status: "PENDING"
     });
+
+    await chargeCredits(capture);
 
     try {
         await captureQueue.add(
@@ -44,8 +57,31 @@ export async function startCapture(data) {
             finishedAt: new Date()
         });
 
+        await refundCreditsOrLog(capture);
+
         throw error;
     }
 
     return capture;
+}
+
+async function chargeCredits(capture) {
+    try {
+        await chargeCaptureCredits(capture);
+    } catch (error) {
+        if (error instanceof InsufficientCreditsError) {
+            // Nothing was debited: the capture never existed for the user.
+            await capture.destroy();
+            throw error;
+        }
+
+        // Commerce may have debited before failing to answer: keep the record and refund.
+        await capture.update({
+            status: "FAILED",
+            finishedAt: new Date()
+        });
+        await refundCreditsOrLog(capture);
+
+        throw error;
+    }
 }
