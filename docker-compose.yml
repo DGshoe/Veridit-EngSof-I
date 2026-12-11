@@ -175,7 +175,7 @@ services:
             retries: 10
 
     evidence-storage:
-        image: minio/minio:latest
+        image: cgr.dev/chainguard/minio:latest
         command: server /data --console-address ":9001"
         restart: unless-stopped
         environment:
