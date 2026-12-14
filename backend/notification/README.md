@@ -1,8 +1,9 @@
 # Veridit — Notification Service
 
 Envio dos e-mails do Veridit a partir de eventos dos outros serviços (ADR-010). Hoje: e-mail de compra
-aprovada ou recusada (REQ07), publicado pelo Commerce, e e-mails de organização (convite e mudanças de
-vínculo, ADR-013), publicados pelo Identity.
+aprovada ou recusada (REQ07), publicado pelo Commerce; e-mails de organização (convite e mudanças de
+vínculo, ADR-013), publicados pelo Identity; e e-mails de captura/gravação concluída ou com falha
+(REQ10/REQ11), publicados pelo Evidence.
 
 - **API (dev):** http://localhost:8002/api/v1 · **Swagger:** http://localhost:8002/api/documentation
 - **Produção local:** http://localhost:8082
@@ -59,12 +60,20 @@ Commerce: pedido pago/recusado
 | `identity.organization.member_role_changed` | `cargo_alterado` | `previous_role` |
 | `identity.organization.member_removed` | `membro_removido` | `reason` |
 
-Eventos do Identity trazem `organization_id`, `organization_name`, `user_id`, `role`, `recipient_name` e
-`recipient_email` (destinatário).
+| `evidence.capture.completed` | `captura_concluida` — "Registro Nº … concluído" (REQ10/REQ11) | `sha256`, `completed_at` |
+| `evidence.capture.failed` | `captura_falhou` — "Não foi possível concluir o registro Nº …" | `credits_refunded` (bool), `failed_at` |
 
-**Um token por produtor:** o Commerce usa `NOTIFICATION_SERVICE_TOKEN` e o Identity `NOTIFICATION_IDENTITY_TOKEN`.
-O `source` do envelope é definido pelo token, e cada produtor só publica os próprios tipos (`commerce.*` /
-`identity.*`); caso contrário, **403**.
+Eventos do Identity trazem `organization_id`, `organization_name`, `user_id`, `role`, `recipient_name` e
+`recipient_email` (destinatário). Eventos do Evidence trazem `capture_id`, `user_id`, `recipient_name`,
+`recipient_email`, `title`, `url` e `capture_type` (`imagem` | `video`). O e-mail só leva o link para a página do
+registro no front-end (`/details?id=…`); relatório e .zip são baixados depois do login.
+
+**Um token por produtor:** o Commerce usa `NOTIFICATION_SERVICE_TOKEN`, o Identity `NOTIFICATION_IDENTITY_TOKEN`
+e o Evidence `NOTIFICATION_EVIDENCE_TOKEN`. O `source` do envelope é definido pelo token, e cada produtor só
+publica os próprios tipos (`commerce.*` / `identity.*` / `evidence.*`); caso contrário, **403**.
+
+Depois de mudar código de e-mail, reinicie o worker da fila (`docker compose restart notification-queue`): ele é
+um processo longo e continua com o código antigo até reiniciar (o deploy já faz isso).
 
 Respostas: **202** recebido e enfileirado · **200** evento já recebido · **401** token inválido · **403** tipo de outro produtor · **422** envelope ou dados inválidos.
 
@@ -85,6 +94,7 @@ docker compose logs -f notification-app notification-queue            # logs
 | `DB_PASSWORD` | Igual a `NOTIFICATION_DB_PASSWORD` do `.env` da raiz |
 | `NOTIFICATION_SERVICE_TOKEN` | Token que o Commerce envia em `X-Service-Token`; o **mesmo valor** vai no `.env` do Commerce |
 | `NOTIFICATION_IDENTITY_TOKEN` | Token do Identity; o **mesmo valor** vai em `NOTIFICATION_SERVICE_TOKEN` do `.env` do Identity |
+| `NOTIFICATION_EVIDENCE_TOKEN` | Token do Evidence; o **mesmo valor** vai em `NOTIFICATION_SERVICE_TOKEN` do `.env` do Evidence |
 | `NOTIFICATION_DELIVERY_TRIES` | Tentativas de envio antes da DLQ (padrão 5) |
 | `MAIL_*` | SMTP. Dev e produção local usam o Mailpit (:8025 / :8026) |
 | `FRONTEND_URL` | Link do botão do e-mail |

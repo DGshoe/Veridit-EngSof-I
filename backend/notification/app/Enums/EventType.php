@@ -4,8 +4,8 @@ namespace App\Enums;
 
 /**
  * Domain events that produce an e-mail (ADR-010). Each event of another service
- * is mapped here to one template; adding Evidence events (REQ10/REQ11b) means
- * adding a case, its validation rules and its notification class.
+ * is mapped here to one template; a new e-mail means adding a case, its
+ * validation rules and its notification class.
  */
 enum EventType: string
 {
@@ -21,6 +21,10 @@ enum EventType: string
     case MemberAdded = 'identity.organization.member_added';
     case MemberRoleChanged = 'identity.organization.member_role_changed';
     case MemberRemoved = 'identity.organization.member_removed';
+
+    // Evidence — capture/recording finished (REQ10/REQ11) or failed with refund
+    case CaptureCompleted = 'evidence.capture.completed';
+    case CaptureFailed = 'evidence.capture.failed';
 
     /** Event contract versions this service understands (ADR-011: versioned contracts). */
     public const SUPPORTED_VERSIONS = [1];
@@ -48,6 +52,8 @@ enum EventType: string
             self::MemberAdded => 'membro_adicionado',
             self::MemberRoleChanged => 'cargo_alterado',
             self::MemberRemoved => 'membro_removido',
+            self::CaptureCompleted => 'captura_concluida',
+            self::CaptureFailed => 'captura_falhou',
         };
     }
 
@@ -92,7 +98,25 @@ enum EventType: string
             'data.role' => ['required', 'string', 'in:proprietario,administrador,membro'],
         ];
 
+        $capture = [
+            'data.capture_id' => ['required', 'uuid'],
+            'data.user_id' => ['required', 'uuid'],
+            'data.recipient_name' => ['required', 'string', 'max:150'],
+            'data.recipient_email' => ['required', 'email', 'max:150'],
+            'data.title' => ['required', 'string', 'max:255'],
+            'data.url' => ['required', 'string', 'max:2048'],
+            'data.capture_type' => ['required', 'string', 'in:imagem,video'],
+        ];
+
         return match ($this) {
+            self::CaptureCompleted => $capture + [
+                'data.sha256' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/'],
+                'data.completed_at' => ['required', 'date'],
+            ],
+            self::CaptureFailed => $capture + [
+                'data.credits_refunded' => ['required', 'boolean'],
+                'data.failed_at' => ['required', 'date'],
+            ],
             self::OrderPaid => $order + [
                 'data.balance' => ['required', 'integer', 'min:0'],
                 'data.paid_at' => ['required', 'date'],

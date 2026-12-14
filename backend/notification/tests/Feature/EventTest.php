@@ -153,7 +153,7 @@ class EventTest extends TestCase
     {
         $this->publish(['type' => 'evidence.capture.done', 'version' => 2])->assertUnprocessable()
             ->assertJsonValidationErrors(['event_id', 'type', 'version', 'occurred_at', 'data'])
-            ->assertJsonPath('errors.type.0', 'Tipo de evento não suportado. Use: commerce.order.paid, commerce.order.failed, commerce.transfer.received, identity.organization.invitation_created, identity.organization.member_added, identity.organization.member_role_changed, identity.organization.member_removed.');
+            ->assertJsonPath('errors.type.0', 'Tipo de evento não suportado. Use: commerce.order.paid, commerce.order.failed, commerce.transfer.received, identity.organization.invitation_created, identity.organization.member_added, identity.organization.member_role_changed, identity.organization.member_removed, evidence.capture.completed, evidence.capture.failed.');
 
         $event = $this->paidEvent();
         unset($event['data']['balance'], $event['data']['billing_email']);

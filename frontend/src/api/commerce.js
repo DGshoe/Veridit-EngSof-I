@@ -20,6 +20,12 @@ export async function listPaymentMethods() {
   return res.data;
 }
 
+/** Credits charged per capture type: { imagem: 1, video: 2 } */
+export async function getCaptureCosts() {
+  const res = await request('GET', '/credits/costs', undefined, commerce);
+  return res.data;
+}
+
 /** Logged user's credits. */
 export async function getBalance() {
   const res = await authRequest('GET', '/wallet', undefined, commerce);

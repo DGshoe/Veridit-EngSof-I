@@ -39,5 +39,6 @@ Route::prefix('v1')->group(function () {
     // Service-to-service (Evidence). Never exposed to the front-end.
     Route::middleware('service')->prefix('internal')->group(function () {
         Route::post('/credits/consume', [InternalCreditController::class, 'consume']);
+        Route::post('/credits/refund', [InternalCreditController::class, 'refund']);
     });
 });

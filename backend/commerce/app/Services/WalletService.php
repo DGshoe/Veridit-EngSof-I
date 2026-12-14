@@ -76,6 +76,28 @@ class WalletService
         });
     }
 
+    /**
+     * Gives back the credits of a capture debit (Evidence: failed capture).
+     * Idempotent: the refund credit references the same capture.
+     *
+     * @return array{0: LedgerEntry, 1: bool}|null null when there is no such debit
+     */
+    public function refundDebit(string $userId, string $referenceType, string $referenceId): ?array
+    {
+        $debit = LedgerEntry::query()
+            ->where('user_id', $userId)
+            ->where('reference_type', $referenceType)
+            ->where('reference_id', $referenceId)
+            ->where('type', LedgerEntryType::Debit)
+            ->first();
+
+        if (! $debit) {
+            return null;
+        }
+
+        return $this->credit($userId, $debit->amount, 'estorno_'.$debit->reason, $referenceType, $referenceId);
+    }
+
     /** @return array{0: LedgerEntry, 1: bool} */
     private function book(LedgerEntryType $type, string $userId, int $amount, string $reason, string $referenceType, string $referenceId): array
     {

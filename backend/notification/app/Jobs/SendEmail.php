@@ -4,6 +4,8 @@ namespace App\Jobs;
 
 use App\Enums\DeliveryStatus;
 use App\Models\EmailDelivery;
+use App\Notifications\CaptureCompletedNotification;
+use App\Notifications\CaptureFailedNotification;
 use App\Notifications\CreditsReceivedNotification;
 use App\Notifications\MemberAddedNotification;
 use App\Notifications\MemberRemovedNotification;
@@ -96,6 +98,8 @@ class SendEmail implements ShouldQueue
             'membro_adicionado' => new MemberAddedNotification($data, $delivery->recipient_name),
             'cargo_alterado' => new MemberRoleChangedNotification($data, $delivery->recipient_name),
             'membro_removido' => new MemberRemovedNotification($data, $delivery->recipient_name),
+            'captura_concluida' => new CaptureCompletedNotification($data, $delivery->recipient_name),
+            'captura_falhou' => new CaptureFailedNotification($data, $delivery->recipient_name),
             default => throw new LogicException("Template desconhecido: {$delivery->template}"),
         };
     }

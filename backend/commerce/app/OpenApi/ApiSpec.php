@@ -117,7 +117,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'type', type: 'string', enum: ['credito', 'debito'], example: 'credito'),
         new OA\Property(property: 'amount', type: 'integer', example: 25),
         new OA\Property(property: 'balance_after', type: 'integer', example: 25),
-        new OA\Property(property: 'reason', type: 'string', enum: ['compra', 'captura_imagem', 'captura_video', 'transferencia_enviada', 'transferencia_recebida'], example: 'compra'),
+        new OA\Property(property: 'reason', type: 'string', enum: ['compra', 'captura_imagem', 'captura_video', 'transferencia_enviada', 'transferencia_recebida', 'estorno_captura_imagem', 'estorno_captura_video'], example: 'compra'),
         new OA\Property(property: 'reference', properties: [
             new OA\Property(property: 'type', type: 'string', enum: ['order', 'capture', 'transfer'], example: 'order'),
             new OA\Property(property: 'id', type: 'string', example: '01a1c715-2288-70be-853d-1f71581be333'),

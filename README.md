@@ -122,13 +122,18 @@ npm run dev                     # http://localhost:5173
 
 ### 2.2 Acesso externo (ngrok)
 
-O Vite tem um **proxy** que junta o front e as duas APIs num endereço só (`/identity/...` → :8000,
-`/commerce/...` → :8001). Assim, um único túnel expõe o sistema inteiro:
+O Vite tem um **proxy** que junta o front e as APIs num endereço só (`/identity/...` → :8000,
+`/commerce/...` → :8001, `/evidence/...` → :3003, `/storage/...` → MinIO :9000). Assim, um único
+túnel expõe o sistema inteiro:
 
 ```bash
 # frontend/.env.local
 VITE_API_URL=/identity/api/v1
 VITE_COMMERCE_API_URL=/commerce/api/v1
+VITE_EVIDENCE_API_URL=/evidence/api
+
+# backend/evidence/.env (links de download/prévia pelo túnel)
+STORAGE_PUBLIC_URL=/storage
 
 ngrok http --url=<seu-dominio>.ngrok-free.dev 5173
 ```

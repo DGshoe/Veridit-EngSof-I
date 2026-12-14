@@ -12,8 +12,8 @@ use OpenApi\Attributes as OA;
 #[OA\Info(
     version: '1.0.0',
     title: 'Veridit — Notification Service API',
-    description: "Envio dos e-mails do Veridit a partir dos eventos de domínio dos outros serviços (ADR-010, REQ07; "
-        ."REQ10/REQ11b quando o Evidence existir).\n\n"
+    description: "Envio dos e-mails do Veridit a partir dos eventos de domínio dos outros serviços (ADR-010: "
+        ."REQ07 compra, REQ10/REQ11 captura e gravação concluídas, organizações e créditos recebidos).\n\n"
         ."**Fluxo (ADR-011):** outbox do serviço de origem → `POST /internal/events` → **inbox** (sem duplicar) → "
         ."**fila** com novas tentativas → provedor de e-mail. Falhas definitivas ficam na **DLQ** "
         ."(`php artisan notifications:retry`).\n\n"
@@ -27,7 +27,7 @@ use OpenApi\Attributes as OA;
     type: 'apiKey',
     in: 'header',
     name: 'X-Service-Token',
-    description: 'Token do serviço produtor (Commerce: NOTIFICATION_SERVICE_TOKEN; Identity: NOTIFICATION_IDENTITY_TOKEN). Cada produtor só publica os próprios tipos de evento. Nunca para o front-end.',
+    description: 'Token do serviço produtor (Commerce: NOTIFICATION_SERVICE_TOKEN; Identity: NOTIFICATION_IDENTITY_TOKEN; Evidence: NOTIFICATION_EVIDENCE_TOKEN). Cada produtor só publica os próprios tipos de evento. Nunca para o front-end.',
 )]
 #[OA\Tag(name: 'Saúde', description: 'Disponibilidade da API')]
 #[OA\Tag(name: 'Interno', description: 'Eventos de domínio publicados pelos outros serviços')]
@@ -44,13 +44,16 @@ use OpenApi\Attributes as OA;
             'commerce.order.paid', 'commerce.order.failed', 'commerce.transfer.received',
             'identity.organization.invitation_created', 'identity.organization.member_added',
             'identity.organization.member_role_changed', 'identity.organization.member_removed',
+            'evidence.capture.completed', 'evidence.capture.failed',
         ], example: 'commerce.order.paid'),
         new OA\Property(property: 'version', type: 'integer', enum: [1], example: 1),
         new OA\Property(property: 'source', type: 'string', example: 'commerce'),
         new OA\Property(property: 'occurred_at', type: 'string', format: 'date-time', example: '2026-11-17T15:04:00+00:00'),
         new OA\Property(property: 'data', description: 'Exemplo de compra: commerce.order.paid exige `balance` e `paid_at`; commerce.order.failed exige `failed_at`. '
             .'commerce.transfer.received traz `transfer_id`, `organization_id`, `organization_name`, `user_id`, `recipient_name`, '
-            .'`recipient_email`, `sender_name`, `amount`, `balance`, `transferred_at`. Campos de cada tipo: README do serviço.', properties: [
+            .'`recipient_email`, `sender_name`, `amount`, `balance`, `transferred_at`. '
+            .'evidence.capture.* traz `capture_id`, `user_id`, `recipient_name`, `recipient_email`, `title`, `url`, `capture_type` '
+            .'(imagem|video) e, conforme o tipo, `sha256` + `completed_at` ou `credits_refunded` + `failed_at`. Campos de cada tipo: README do serviço.', properties: [
             new OA\Property(property: 'order_id', type: 'string', format: 'uuid'),
             new OA\Property(property: 'user_id', type: 'string', format: 'uuid'),
             new OA\Property(property: 'billing_name', type: 'string', example: 'Maria Souza'),
@@ -76,7 +79,7 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'id', type: 'string', format: 'uuid'),
                 new OA\Property(property: 'template', type: 'string', enum: [
                     'compra_aprovada', 'compra_recusada', 'creditos_recebidos', 'convite_organizacao',
-                    'membro_adicionado', 'cargo_alterado', 'membro_removido',
+                    'membro_adicionado', 'cargo_alterado', 'membro_removido', 'captura_concluida', 'captura_falhou',
                 ], example: 'compra_aprovada'),
                 new OA\Property(property: 'status', type: 'string', enum: ['pendente', 'enviado', 'falhou'], example: 'pendente'),
             ], type: 'object')),

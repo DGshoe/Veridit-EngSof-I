@@ -102,6 +102,127 @@
   margin-bottom: 0;
 }
 
+.capture-preview {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  margin-bottom: 16px;
+  background-color: #f9fafb;
+}
+
+.capture-preview img,
+.capture-preview video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.details-code {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4a6b5d;
+  margin-bottom: 6px;
+}
+
+.record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.btn-secondary {
+  background-color: #ffffff;
+  color: #0b3b2e;
+  border: 1px solid #0b3b2e;
+  border-radius: 6px;
+  padding: 9px 20px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background-color: #f2f5f3;
+}
+
+.record-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.record-actions .btn-voltar,
+.copy-hash {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.copy-hash {
+  align-self: flex-start;
+  margin: 16px 0;
+}
+
+.integrity-title {
+  font-size: 16px;
+  color: #0b3b2e;
+  margin: 0 0 8px;
+}
+
+.integrity-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.integrity-table th {
+  text-align: left;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #111827;
+  border-bottom: 2px solid #111827;
+  padding: 6px 4px;
+}
+
+.integrity-table td {
+  border-bottom: 1px solid #e5e7eb;
+  padding: 8px 4px;
+  vertical-align: top;
+}
+
+.integrity-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.integrity-table td:nth-child(2) {
+  white-space: nowrap;
+  color: #4b5563;
+}
+
+.integrity-table .hash {
+  font-family: monospace;
+  font-size: 11px;
+  word-break: break-all;
+}
+
+.integrity-note {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.details-list strong.break {
+  word-break: break-all;
+  text-align: right;
+  max-width: 60%;
+}
+
 .details-actions {
   margin-top: auto; 
 }
@@ -175,4 +296,60 @@
   .details-content {
     grid-template-columns: 1fr;
   }
+}
+
+/* ADR-014 — sharing with organizations */
+.details-notice {
+  background: #e8f3ee;
+  border: 1px solid #b9d8c9;
+  color: #2f5446;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+
+.scope-filter,
+.scope-editor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.scope-editor {
+  margin-top: 16px;
+}
+
+.scope-filter label,
+.scope-editor label {
+  font-weight: 600;
+  color: #2f5446;
+}
+
+.scope-filter select,
+.scope-editor select {
+  padding: 8px 10px;
+  border: 1px solid #c9d6d0;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  min-width: 220px;
+  max-width: 100%;
+}
+
+.scope-badge {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef1f0;
+  color: #55635d;
+  margin-bottom: 6px;
+}
+
+.scope-badge.shared {
+  background: #e3efe9;
+  color: #2f5446;
 }
